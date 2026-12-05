@@ -36,6 +36,8 @@ streamlit run app/app.py
 fastmcp dev src/proyecto/server.py
 ```
 
+En Windows (PowerShell), activa el entorno con `.venv\Scripts\Activate.ps1` y copia el archivo de entorno con `copy .env.example .env`.
+
 ## Equipo
 
 (agregar nombres)
