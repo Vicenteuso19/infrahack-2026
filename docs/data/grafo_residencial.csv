@@ -1,0 +1,39 @@
+tipo_fila,id_u_origen,tramite_o_destino,organismo_o_tipo_arista,condicion_o_documento
+nodo,proyecto,Datos declarados por el titular (entrada),Titular,
+nodo,terreno,Condiciones del predio desde capas públicas (entrada),Capas GeoIDE / CMN,
+nodo,cip,Certificado de Informaciones Previas,DOM,
+nodo,normas_prc,Normas del predio según PRC,MINVU (GeoIDE),
+nodo,anteproyecto,Anteproyecto (opcional),DOM,
+nodo,factibilidad,Certificado de factibilidad sanitaria,Empresa sanitaria,
+nodo,imiv,IMIV en SEIM,SEREMITT o Director de Tránsito,
+nodo,sea,DIA o EIA,SEA,
+nodo,cmn,Autorización zona típica o monumento,CMN,
+nodo,dga_cauce,Modificación de cauce,DGA,
+nodo,aporte,Aporte al espacio público,DOM / MINVU,
+nodo,permiso,Permiso de edificación,DOM,
+nodo,proy_sanitario,Proyecto de agua potable y alcantarillado,Empresa sanitaria,
+nodo,serviu,Pavimentación y aguas lluvias,SERVIU,
+nodo,te1,Declaración eléctrica TE1,SEC,
+nodo,recepcion,Recepción final,DOM,
+arista,normas_prc,cip,alimenta,zona y normas urbanísticas
+arista,cip,anteproyecto,precede,
+arista,cip,permiso,alimenta,CIP vigente
+arista,anteproyecto,permiso,precede,
+arista,factibilidad,permiso,alimenta,certificado de factibilidad
+arista,imiv,permiso,alimenta,resolución IMIV (si es general debe estar antes del permiso)
+arista,imiv,aporte,alimenta,mitigaciones
+arista,aporte,permiso,alimenta,cálculo del aporte
+arista,sea,permiso,alimenta,RCA
+arista,cmn,permiso,alimenta,autorización CMN
+arista,dga_cauce,permiso,alimenta,aprobación DGA
+arista,permiso,proy_sanitario,precede,
+arista,permiso,serviu,precede,
+arista,proy_sanitario,recepcion,alimenta,conexión recibida
+arista,serviu,recepcion,alimenta,urbanización recibida
+arista,te1,recepcion,alimenta,comprobante TE1
+arista,proyecto,imiv,se_activa_si,flujo hora punta >= 20 veh/h o >= 40 viajes/h
+arista,proyecto,sea,se_activa_si,zona latente o saturada y (>= 300 viviendas o >= 7 ha o >= 1000 estacionamientos)
+arista,terreno,cmn,se_activa_si,predio dentro de zona típica o monumento (capa CMN)
+arista,terreno,dga_cauce,se_activa_si,predio intersecta cauce
+arista,terreno,factibilidad,se_activa_si,siempre en zona urbana; fuera del territorio operacional exige ampliarlo
+arista,proyecto,serviu,se_activa_si,abre o modifica vías
