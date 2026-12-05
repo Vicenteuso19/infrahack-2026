@@ -1,43 +1,26 @@
-# Hack Infra Futuro 2026
+# InfraHack 2026 · Track 01 "Sociedad, Ciudades y Territorio"
 
-Proyecto del equipo para Hack Infra Futuro 2026.
+**Los organismos no se hablan; sus agentes sí.**
 
-**Track 01 · Sociedad, Ciudades y Territorio (CChC)**
+Proponemos un *grafo de trámites* para proyectos de edificación en Chile, operado por una red de agentes (uno por organismo más un orquestador), que le dice al arquitecto qué permisos necesita su proyecto, a quién se envía cada uno, en qué orden y quién tiene la pelota en cada momento.
 
-## El problema
+## Índice
 
-(por definir)
+| Documento | Contenido |
+|---|---|
+| [docs/reto.md](docs/reto.md) | El reto del track (CChC) y el foco que elegimos |
+| [docs/investigacion.md](docs/investigacion.md) | Resumen de la investigación: plazos reales, leyes, plataformas existentes, requisitos por organismo y escalabilidad |
+| [docs/solucion.md](docs/solucion.md) | La solución: grafo de trámites + sistema multiagente, rol de Revi, flujo de ejemplo |
+| [docs/piloto.md](docs/piloto.md) | Piloto (Providencia + Maipú), métricas, escalabilidad, arquitectura, demo y hoja de ruta |
+| [docs/data/grafo_residencial.csv](docs/data/grafo_residencial.csv) | Nodos y aristas iniciales del grafo para un edificio residencial urbano |
 
-## Qué hace
+## Documentos fuente (Claude Docs)
 
-(por definir)
+- Informe: [Permisología urbana en Chile: dónde se traba y qué construir](https://claude.ai/artifact/V6ZtNsYEn6nukv669X4WGC)
+- Piloto: [Agentes para permisos: escalabilidad y piloto](https://claude.ai/artifact/4NqfBky7d9UAM4C6SoxqGM)
 
-## Fuentes de datos
+## Supuestos pendientes
 
-(por definir)
-
-## Estructura
-
-```
-data/raw/          archivos originales (no se suben al repo)
-data/processed/    tablas limpias en parquet
-notebooks/         exploración
-src/proyecto/      lógica principal y servidor MCP
-app/               pantalla Streamlit para la demo
-```
-
-## Cómo correrlo
-
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-streamlit run app/app.py
-fastmcp dev src/proyecto/server.py
-```
-
-En Windows (PowerShell), activa el entorno con `.venv\Scripts\Activate.ps1` y copia el archivo de entorno con `copy .env.example .env`.
-
-## Equipo
-
-(agregar nombres)
+- Duración de la hackatón: sin confirmar (supuesto 24 a 48 horas).
+- Equipo: sin confirmar (supuesto 3 a 4 personas).
+- Stack: sin confirmar (supuesto frontend React con Leaflet y React Flow; backend Python).
