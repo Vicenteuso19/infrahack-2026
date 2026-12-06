@@ -401,12 +401,51 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada }: P
     return () => clearTimeout(t);
   }, [trabajandoEn, fitView]);
 
+  // Cuando el último agente termina, vuelve a mostrar el flujo completo.
+  const habiaTrabajo = useRef(false);
+  useEffect(() => {
+    if (trabajandoEn) { habiaTrabajo.current = true; return; }
+    if (!habiaTrabajo.current) return;
+    habiaTrabajo.current = false;
+    const t = setTimeout(() => fitView({ padding: 0.14, duration: 600, maxZoom: 1 }), 400);
+    return () => clearTimeout(t);
+  }, [trabajandoEn, fitView]);
+
+  // Si cambia el tamaño del lienzo (zoom del navegador, ventana, paneles), reencuadra:
+  // React Flow no lo hace solo y la vista puede quedar mirando una zona vacía.
+  const lienzo = useRef<HTMLDivElement>(null);
+  const trabajandoRef = useRef(trabajandoEn);
+  useEffect(() => { trabajandoRef.current = trabajandoEn; }, [trabajandoEn]);
+  useEffect(() => {
+    const el = lienzo.current;
+    if (!el) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let previo = "";
+    const obs = new ResizeObserver(([e]) => {
+      const tam = `${Math.round(e.contentRect.width)}x${Math.round(e.contentRect.height)}`;
+      if (tam === previo) return;
+      const primera = !previo;
+      previo = tam;
+      if (primera) return; // el primer encuadre lo hace fitView al montar
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const activos = trabajandoRef.current;
+        fitView(activos
+          ? { nodes: activos.split(",").map((id) => ({ id })), padding: 0.5, duration: 300, maxZoom: 1, minZoom: 0.4 }
+          : { padding: 0.14, duration: 300, maxZoom: 1 });
+      }, 200);
+    });
+    obs.observe(el);
+    return () => { obs.disconnect(); clearTimeout(t); };
+  }, [fitView, repro.clave]);
+
   const descartados = nodos.filter((n) => n.estado === "descartado").length;
 
   return (
     <ReactFlow
       forceColorMode="light"
       key={repro.clave}
+      ref={lienzo}
       nodes={[...rfEtapas, ...rfNodos] as Node[]}
       edges={rfAristas}
       nodeTypes={tiposNodo}
