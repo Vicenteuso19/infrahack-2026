@@ -19,6 +19,61 @@ body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
+.cartera-fondo {
+  background-color: #f5f7fa;
+  background-image: radial-gradient(ellipse at 50% -12%, rgb(226 232 240 / 72%), transparent 42rem);
+}
+
+.cartera-hero {
+  background-image: linear-gradient(112deg, #0f172a 20%, #123040 100%);
+}
+
+.hero-brillos {
+  background-image:
+    radial-gradient(ellipse at 83% 18%, rgb(45 212 191 / 15%), transparent 32%),
+    radial-gradient(ellipse at 13% 100%, rgb(59 130 246 / 10%), transparent 42%);
+}
+
+.hero-brillos::after {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 42%;
+  background-image: radial-gradient(circle, rgb(226 232 240 / 32%) 1px, transparent 1.4px);
+  background-size: 15px 15px;
+  content: "";
+  mask-image: radial-gradient(ellipse at 72% 45%, #000 0%, transparent 76%);
+}
+
+.ubicacion-mapa {
+  mask-image: radial-gradient(ellipse at 78% 38%, #000 0%, rgb(0 0 0 / 88%) 30%, transparent 93%);
+  -webkit-mask-image: radial-gradient(ellipse at 78% 38%, #000 0%, rgb(0 0 0 / 88%) 30%, transparent 93%);
+}
+
+.ubicacion-calles {
+  filter: grayscale(0.82) saturate(0.6) contrast(0.92);
+  opacity: 0.62;
+}
+
+.ubicacion-puntos {
+  background-image: radial-gradient(circle, rgb(13 148 136 / 36%) 1px, transparent 1.45px);
+  background-size: 11px 11px;
+  mask-image: radial-gradient(ellipse at 78% 38%, #000 0%, rgb(0 0 0 / 78%) 35%, transparent 84%);
+  -webkit-mask-image: radial-gradient(ellipse at 78% 38%, #000 0%, rgb(0 0 0 / 78%) 35%, transparent 84%);
+}
+
+.ubicacion-fade-izquierdo {
+  background: linear-gradient(90deg, #fff 0%, rgb(255 255 255 / 92%) 16%, rgb(255 255 255 / 0%) 62%);
+}
+
+.project-card {
+  animation: tarjeta-entrada 0.45s ease both;
+}
+
+@keyframes tarjeta-entrada {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .react-flow__attribution { display: none; }
 .react-flow__handle { opacity: 0; }
 
@@ -59,4 +114,5 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .actividad-entrada, .actividad-pulso, .actividad-giro, .actividad-barrido, .actividad-puntos i { animation: none; }
   .actividad-barrido { width: 100%; opacity: .5; }
+  .project-card { animation: none; }
 }
