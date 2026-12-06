@@ -42,6 +42,8 @@ La asignación es una propuesta: cámbienla si alguien prefiere otro bloque. Si 
 
 ## Bloque 2: Reglas y plazos oficiales (Ainsdev)
 
+**Avance 2026-12-06 (Ainsdev):** tabla del bloque 2 completada con norma, artículo, cita, enlace y estado; evidencia en `docs/fuentes_reales.md` y fichas `docs/fuentes/reglas/`. Se corrigieron IMIV, SEA, aporte y dependencias/plazos DOM en documentación y CSV. Quedan explícitos los puntos sin prueba suficiente: **tasas IMIV numéricas/vigencia integral**, rondas/prórrogas, segunda revisión DOM con observaciones, hitos CMN/DGA, fundamento SERVIU y particularidades del expediente. No se afirma que esos pendientes estén resueltos. La fase 0 continúa: bloques 1 y 3 a cargo de sus responsables.
+
 **Meta:** que cada regla del [paso 3 de solucion.md](../../../docs/solucion.md) tenga su norma, artículo y texto citado.
 
 **Qué buscar (BCN Ley Chile, MTT, SEA, MINVU):**

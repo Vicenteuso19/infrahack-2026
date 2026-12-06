@@ -18,22 +18,22 @@ nodo,recepcion,Recepción final,DOM,
 arista,normas_prc,cip,alimenta,zona y normas urbanísticas
 arista,cip,anteproyecto,precede,
 arista,cip,permiso,alimenta,CIP vigente
-arista,anteproyecto,permiso,precede,
+arista,anteproyecto,permiso,alimenta,opcional; si existe anteproyecto vigente
 arista,factibilidad,permiso,alimenta,certificado de factibilidad
-arista,imiv,permiso,alimenta,resolución IMIV (si es general debe estar antes del permiso)
-arista,imiv,aporte,alimenta,mitigaciones
+arista,imiv,permiso,alimenta,comprobante ingreso o exención para solicitud; aprobación IMIV mayor antes de otorgamiento (LGUC 172)
+arista,imiv,recepcion,alimenta,aprobación básico/intermedio; mitigaciones ejecutadas o caución procedente (LGUC 172-173)
 arista,aporte,permiso,alimenta,cálculo del aporte
-arista,sea,permiso,alimenta,RCA
-arista,cmn,permiso,alimenta,autorización CMN
-arista,dga_cauce,permiso,alimenta,aprobación DGA
-arista,permiso,proy_sanitario,precede,
-arista,permiso,serviu,precede,
-arista,proy_sanitario,recepcion,alimenta,conexión recibida
-arista,serviu,recepcion,alimenta,urbanización recibida
-arista,te1,recepcion,alimenta,comprobante TE1
-arista,proyecto,imiv,se_activa_si,flujo hora punta >= 20 veh/h o >= 40 viajes/h
-arista,proyecto,sea,se_activa_si,zona latente o saturada y (>= 300 viviendas o >= 7 ha o >= 1000 estacionamientos)
+arista,aporte,recepcion,alimenta,pago municipal o cumplimiento modalidad alternativa antes de recepción (LGUC 179)
+arista,sea,recepcion,alimenta,RCA favorable si sujeto SEIA; previa a ejecución (Ley 19300 arts 8 y 25 bis)
+arista,cmn,permiso,por_verificar,autorización previa a intervención verificada; hito documental DOM pendiente
+arista,dga_cauce,permiso,por_verificar,aprobación y hito DOM requieren norma aplicable al caso
+arista,factibilidad,proy_sanitario,precede,previa a elaborar proyecto domiciliario (RIDAA art 13); no bloqueo universal por permiso DOM
+arista,proy_sanitario,recepcion,alimenta,certificado de instalaciones sanitarias; no basta diseño aprobado (OGUC 5.2.6)
+arista,serviu,recepcion,alimenta,si corresponde urbanización; certificado o recepción de obras; no bloqueo universal por permiso DOM
+arista,te1,recepcion,alimenta,declaración instalación pertinente con constancia SEC cuando corresponda (OGUC 5.2.6 y 5.9.2)
+arista,proyecto,imiv,se_activa_si,privado >=20 veh/h o otros modos >=40 viajes/h; sumar entrada/salida período crítico; sin tasa oficial comprobada por verificar (DS30 1.2.2 y 1.2.6)
+arista,proyecto,sea,se_activa_si,zona latente/saturada y (h.1.1 o h.1.2 o h.1.3 o h.1.4 del DS40); >=1000 estacionamientos solo supuesto edificio uso público; ver fuentes_reales bloque2
 arista,terreno,cmn,se_activa_si,predio dentro de zona típica o monumento (capa CMN)
-arista,terreno,dga_cauce,se_activa_si,predio intersecta cauce
-arista,terreno,factibilidad,se_activa_si,siempre en zona urbana; fuera del territorio operacional exige ampliarlo
-arista,proyecto,serviu,se_activa_si,abre o modifica vías
+arista,terreno,dga_cauce,por_verificar,intersección de capa requiere revisar intervención y norma; no activa aprobación por sí sola
+arista,terreno,factibilidad,se_activa_si,obra nueva OGUC 5.1.6 N6; sin empresa sanitaria proyecto aprobado por autoridad respectiva
+arista,proyecto,serviu,requiere_revision,obras de pavimentación/urbanización; aplicación y norma específica por verificar según caso (procedimiento SERVIU RM)
