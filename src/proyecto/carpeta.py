@@ -63,6 +63,16 @@ def _campo(clave: str, ficha: Ficha, deduc: dict) -> dict:
             "fuente": None, "cita": None, "deducido": False}
 
 
+def _claves(nodo_id: str) -> list[str]:
+    return FORMULARIOS.get(nodo_id, ("", "", ["direccion", "comuna", "rol_sii", "uso"]))[2]
+
+
+def faltantes(nodo_id: str, ficha: Ficha) -> list[str]:
+    """Campos de la solicitud del trámite que la ficha no tiene: sin ellos no se envía."""
+    deduc = deducidos(ficha)
+    return [CAMPOS[k].etiqueta for k in _claves(nodo_id) if _campo(k, ficha, deduc)["valor"] is None]
+
+
 def _limpiar(t: str) -> str:
     """Línea del catálogo como ítem de checklist; vacía si es una nota interna (base legal, fuentes)."""
     if re.match(r"^(Base|Fuentes?|Vigencia|Canal|Plazos?|Evalúa|No hay formulario|Contenido del certificado|Certificado \(|Después)\b", t):
@@ -76,6 +86,9 @@ def armar(nodo: Nodo, ficha: Ficha, propuesta: dict | None, estado: str, observa
         nodo.id, (f"Solicitud: {nodo.nombre}", nodo.catalogo or "", ["direccion", "comuna", "rol_sii", "uso"]))
     deduc = deducidos(ficha)
     campos = [_campo(k, ficha, deduc) for k in claves]
+    if estado in ("esperando", "aprobado"):  # ya se envió (casos de ejemplo): el dato existe, pero no en lo cargado
+        for c in campos:
+            c["no_cargado"] = c["valor"] is None
     llenos = [c for c in campos if c["valor"] is not None]
     faltan = [c["etiqueta"] for c in campos if c["valor"] is None]
     plantilla = cargar()
@@ -104,8 +117,8 @@ def armar(nodo: Nodo, ficha: Ficha, propuesta: dict | None, estado: str, observa
     pasos.append({"texto": "Armé la solicitud" + (" y la carta conductora" if nodo.id in CON_CARTA else "")
                   + " y el checklist", "hecho": not borrador})
     for o in observaciones:
-        pasos.append({"texto": f"{nodo.organismo} observó: «{o}». Corregí la carpeta.", "hecho": True})
-    final = {"en_curso": "Esperando tu aprobación", "observado": "Esperando que revises la corrección",
+        pasos.append({"texto": f"{nodo.organismo} observó: «{o}»", "hecho": True})
+    final = {"en_curso": "Esperando tu aprobación", "observado": "Esperando que revises la observación y ajustes la carpeta",
              "esperando": f"Aprobaste la carpeta: ingresada, esperando a {nodo.organismo}",
              "aprobado": f"{nodo.organismo} aprobó"}.get(estado, "Esperando a que me toque")
     pasos.append({"texto": final, "hecho": estado == "aprobado", "actual": True})
@@ -113,7 +126,7 @@ def armar(nodo: Nodo, ficha: Ficha, propuesta: dict | None, estado: str, observa
     n = len(llenos)
     resumen = {
         "en_curso": f"Preparé la {titulo[0].lower() + titulo[1:]} con {n} datos de tu ficha. Revísala y apruébala.",
-        "observado": f"{nodo.organismo} hizo una observación y ya corregí la carpeta. Revísala antes de reingresar.",
+        "observado": f"{nodo.organismo} hizo una observación. Revísala, ajusta lo que pida y vuelve a aprobar la carpeta.",
         "esperando": f"La carpeta está ingresada en {nodo.organismo}. Te aviso cuando respondan.",
         "aprobado": f"{nodo.organismo} aprobó el trámite. Su resolución ya pasa a los trámites que la necesitan.",
     }.get(estado, "Borrador con lo que hay hoy en tu ficha. " + (
@@ -121,7 +134,7 @@ def armar(nodo: Nodo, ficha: Ficha, propuesta: dict | None, estado: str, observa
         else "La armo de verdad cuando confirmes la ficha."))
     if faltan and estado in ("en_curso", "observado"):
         resumen += f" Falta: {', '.join(faltan).lower()}."
-    return {"agente": nodo.agente, "borrador": borrador, "resumen": resumen, "pasos": pasos, "archivos": archivos}
+    return {"agente": nodo.agente, "borrador": borrador, "resumen": resumen, "faltan": faltan, "pasos": pasos, "archivos": archivos}
 
 
 def _carta(nodo: Nodo, ficha: Ficha, deduc: dict, titulo: str) -> dict:

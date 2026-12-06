@@ -1,23 +1,41 @@
 "use client";
 
-import { useState } from "react";
-import { Bot, Check, ChevronRight, ExternalLink, FileText, Hourglass, ListChecks, Mail, TriangleAlert, X } from "lucide-react";
-import type { Archivo, NodoGrafo } from "@/lib/api";
-import { ESTADOS } from "@/lib/estados";
+import { useRef, useState } from "react";
+import { Bot, Check, ChevronRight, ExternalLink, FileText, Hourglass, ListChecks, Mail, Paperclip, Reply, Send, TriangleAlert, Upload, X } from "lucide-react";
+import type { Archivo, DocumentoPdf, Evento, NodoGrafo, PuntoNuevo, TipoDocumento } from "@/lib/api";
+import { ESTADOS, TIPO_DOC } from "@/lib/estados";
+import { visor } from "@/lib/visor";
 import Documento from "./Documento";
+import { EditorPuntos, ObservacionVista } from "./Observacion";
 
 const PORTALES: [string, string, string][] = [
   ["DOM en Línea", "https://domenlinea.minvu.cl", "Abrir DOM en Línea"],
   ["e-SEIA", "https://seia.sea.gob.cl", "Abrir e-SEIA"],
 ];
 
-type Ev = { tipo: "envio" | "resolucion"; resultado?: string; nota?: string };
+type Subir = (archivo: File, tipo: TipoDocumento, nota?: string) => Promise<boolean>;
 
-export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, onCerrar, onEvento, onFicha }: {
-  nodo: NodoGrafo; nodos: NodoGrafo[]; proyecto: string; confirmada: boolean; ocupado: boolean;
-  onCerrar: () => void; onEvento: (ev: Ev) => Promise<boolean>; onFicha: () => void;
+export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, documentos, onCerrar, onEvento, onFicha, onSubir, onPunto }: {
+  nodo: NodoGrafo; nodos: NodoGrafo[]; proyecto: string; confirmada: boolean; ocupado: boolean; documentos: DocumentoPdf[];
+  onCerrar: () => void; onEvento: (ev: Evento) => Promise<boolean>; onFicha: () => void; onSubir: Subir;
+  onPunto: (obs: string, punto: string, respuesta: string, resuelto: boolean) => Promise<boolean>;
 }) {
-  const [nota, setNota] = useState("");
+  const [puntos, setPuntos] = useState<PuntoNuevo[]>([]);
+  const [adjunto, setAdjunto] = useState<File | null>(null);
+  const elegirAdjunto = useRef<HTMLInputElement>(null);
+  const escritos = puntos.filter((p) => p.texto.trim());
+  const obs = nodo.observacion;
+  const faltan = obs ? obs.total - obs.resueltos : 0;
+  const vacios = nodo.carpeta?.faltan ?? [];
+
+  /** Respuesta simulada del organismo; si se adjuntó el PDF, primero queda guardado en el nodo. */
+  async function responder(resultado: "aprobado" | "observado") {
+    const nota = adjunto ? `${resultado === "aprobado" ? "Resolución" : "Observación"} en ${adjunto.name}` : undefined;
+    if (adjunto && !(await onSubir(adjunto, resultado === "aprobado" ? "resolucion" : "observacion"))) return;
+    const ev: Evento = resultado === "aprobado" ? { tipo: "resolucion", resultado, nota }
+      : { tipo: "resolucion", resultado, nota, puntos: escritos };
+    if (await onEvento(ev)) { setPuntos([]); setAdjunto(null); }
+  }
   const [abierto, setAbierto] = useState<Archivo | null>(null);
   const c = nodo.carpeta;
   const portal = PORTALES.find(([clave]) => nodo.canal?.includes(clave));
@@ -57,9 +75,27 @@ export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, 
           </div>
         )}
 
+        {obs ? (
+          <ObservacionVista obs={obs} organismo={nodo.organismo} documentos={documentos} onPunto={onPunto} onFicha={onFicha} />
+        ) : nodo.observaciones.length > 0 && (
+          <Seccion titulo={`Observaciones de ${nodo.organismo}`}>
+            <div className="space-y-1.5">
+              {nodo.observaciones.map((o, i) => (
+                <div key={i} className="flex gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-red-900">
+                  <TriangleAlert size={15} className="mt-0.5 shrink-0" />
+                  <span className="flex-1">{o.replace(/^simulad[oa] para la demo:?\s*/i, "")}</span>
+                </div>
+              ))}
+              <p className="text-xs text-slate-500">Esta observación no dice qué cambiar: se registró antes de que existieran los puntos.</p>
+            </div>
+          </Seccion>
+        )}
+
+        <Recibidos documentos={documentos} organismo={nodo.organismo} ocupado={ocupado} onSubir={onSubir} />
+
         {c && (
           <Seccion titulo={c.borrador ? "Carpeta (borrador)" : `Carpeta para ${nodo.organismo}`}>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="space-y-2">
               {c.archivos.map((a) => <Miniatura key={a.id} a={a} borrador={c.borrador} onClick={() => setAbierto(a)} />)}
             </div>
           </Seccion>
@@ -106,31 +142,23 @@ export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, 
           </Seccion>
         )}
 
-        {nodo.observaciones.length > 0 && (
-          <Seccion titulo="Observaciones del organismo">
-            {nodo.observaciones.map((o, i) => (
-              <div key={i} className="mb-1 flex gap-2 rounded-lg border border-red-200 bg-red-50 p-2 text-red-900">
-                <TriangleAlert size={14} className="mt-0.5 shrink-0" /> {o}
-              </div>
-            ))}
-            {nodo.estado === "observado" && (
-              <p className="text-xs text-slate-500">El agente ya preparó una corrección. Revísala y vuelve a enviarla.</p>
-            )}
-          </Seccion>
-        )}
 
       </div>
 
       {confirmada && (nodo.estado === "en_curso" || nodo.estado === "observado") && (
         <div className="border-t border-slate-200 p-4">
           <button
-            disabled={ocupado} onClick={() => onEvento({ tipo: "envio" })}
+            disabled={ocupado || faltan > 0 || vacios.length > 0} onClick={() => onEvento({ tipo: "envio" })}
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40"
           >
-            <Check size={15} /> Aprobar carpeta
+            {nodo.estado === "observado" ? <><Send size={15} /> Volver a enviar</> : <><Check size={15} /> Aprobar carpeta</>}
           </button>
           <p className="mt-1.5 text-center text-[11px] text-slate-500">
-            Luego la ingresas tú en {nodo.canal ?? nodo.organismo}. Ningún agente envía nada solo.
+            {vacios.length > 0 ? <>Falta en la solicitud: {vacios.join(", ")}.{" "}
+                <button onClick={onFicha} className="font-medium text-blue-700 hover:underline">Complétalo en la ficha</button></>
+              : faltan > 0 ? `Resuelve ${faltan === 1 ? "el punto pendiente" : `los ${faltan} puntos pendientes`} de la observación para volver a enviar.`
+              : obs && nodo.estado === "observado" ? "Va con la Respuesta a observaciones de la carpeta. La ingresas tú."
+              : `Luego la ingresas tú en ${nodo.canal ?? nodo.organismo}. Ningún agente envía nada solo.`}
           </p>
         </div>
       )}
@@ -144,23 +172,29 @@ export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, 
             </a>
           )}
           <div className="text-xs font-medium text-amber-900">Simular respuesta del organismo (demo)</div>
-          <input
-            value={nota} onChange={(ev) => setNota(ev.target.value)}
-            placeholder="Nota u observación (opcional)"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none"
-          />
-          <div className="flex gap-2">
+          <input ref={elegirAdjunto} type="file" accept="application/pdf,.pdf" className="hidden"
+            onChange={(ev) => { setAdjunto(ev.target.files?.[0] ?? null); ev.target.value = ""; }} />
+          <button onClick={() => elegirAdjunto.current?.click()}
+            className="flex w-full items-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-left text-xs text-slate-600 hover:border-slate-500">
+            <Paperclip size={13} className="shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{adjunto ? adjunto.name : "Adjuntar el PDF de la respuesta (opcional)"}</span>
+            {adjunto && <X size={13} className="shrink-0 text-slate-400 hover:text-slate-700" onClick={(ev) => { ev.stopPropagation(); setAdjunto(null); }} />}
+          </button>
+          <button
+            disabled={ocupado} onClick={() => responder("aprobado")}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-green-600 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-40"
+          >
+            <Check size={15} /> Aprueba
+          </button>
+          <div className="rounded-lg border border-red-200 bg-white p-2.5">
+            <div className="mb-1.5 text-xs font-medium text-red-900">O observa: ¿qué pide cambiar?</div>
+            <EditorPuntos puntos={puntos} ejemplos={nodo.ejemplos_observacion ?? []} onCambio={setPuntos} />
             <button
-              disabled={ocupado} onClick={async () => { if (await onEvento({ tipo: "resolucion", resultado: "aprobado", nota })) setNota(""); }}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-green-600 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-40"
+              disabled={ocupado || (!escritos.length && !adjunto)} onClick={() => responder("observado")}
+              title={!escritos.length && !adjunto ? "Escribe al menos un punto o adjunta el PDF de la observación" : undefined}
+              className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-red-600 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-40"
             >
-              <Check size={15} /> Aprueba
-            </button>
-            <button
-              disabled={ocupado} onClick={async () => { if (await onEvento({ tipo: "resolucion", resultado: "observado", nota: nota || "Observado por el organismo" })) setNota(""); }}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-600 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-40"
-            >
-              <TriangleAlert size={15} /> Observa
+              <TriangleAlert size={15} /> Observa{escritos.length ? ` (${escritos.length} ${escritos.length === 1 ? "punto" : "puntos"})` : ""}
             </button>
           </div>
         </div>
@@ -173,29 +207,107 @@ export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, 
   );
 }
 
-function Miniatura({ a, borrador, onClick }: { a: Archivo; borrador: boolean; onClick: () => void }) {
-  const Icono = a.tipo === "solicitud" ? FileText : a.tipo === "checklist" ? ListChecks : Mail;
-  const detalle = a.tipo === "solicitud" ? `${a.campos.filter((x) => x.valor != null).length}/${a.campos.length} campos`
-    : a.tipo === "checklist" ? `${a.items.filter((x) => x.listo).length} de ${a.items.length}` : "para firma";
+const COLOR_DOC: Record<TipoDocumento, string> = {
+  resolucion: "bg-green-100 text-green-800", observacion: "bg-red-100 text-red-800",
+  antecedente: "bg-slate-100 text-slate-700", fuente: "bg-blue-100 text-blue-800",
+};
+
+// PDF que llegaron del organismo o que respaldan el trámite. Se abren en el visor.
+function Recibidos({ documentos, organismo, ocupado, onSubir }: {
+  documentos: DocumentoPdf[]; organismo: string; ocupado: boolean; onSubir: Subir;
+}) {
+  const [tipo, setTipo] = useState<TipoDocumento>("resolucion");
+  const elegir = useRef<HTMLInputElement>(null);
   return (
-    <button onClick={onClick} className="group text-left">
-      <div className={`relative h-[92px] overflow-hidden rounded-lg border bg-white p-2 shadow-sm transition group-hover:-translate-y-0.5 group-hover:shadow-md ${borrador ? "border-dashed border-slate-300" : "border-slate-200"}`}>
-        <div className="mb-1.5 h-1.5 w-3/4 rounded bg-slate-700" />
-        {a.tipo === "checklist"
-          ? [1, 1, 0, 0].map((x, i) => (
-              <div key={i} className="mb-1 flex items-center gap-1">
-                <span className={`h-1.5 w-1.5 rounded-sm ${x ? "bg-green-500" : "border border-slate-300"}`} />
-                <span className="h-1 flex-1 rounded bg-slate-200" />
-              </div>))
-          : [90, 70, 85, 60, 75].map((w, i) => (
-              <div key={i} className="mb-1 flex gap-1">
-                <span className="h-1 w-1/3 rounded bg-slate-200" />
-                <span className={`h-1 rounded ${a.tipo === "solicitud" ? "bg-yellow-300" : "bg-slate-200"}`} style={{ width: `${w / 2}%` }} />
-              </div>))}
-        <Icono size={14} className="absolute bottom-1.5 right-1.5 text-slate-400" />
+    <Seccion titulo={`Documentos de ${organismo}`}>
+      {documentos.length === 0 && <p className="mb-2 text-xs text-slate-500">Aún no hay PDF de este trámite.</p>}
+      <ul className="mb-2 space-y-1.5">
+        {documentos.map((x) => (
+          <li key={x.id}>
+            <button onClick={() => visor.abrir(x)} className="flex w-full items-start gap-2.5 rounded-lg border border-slate-200 p-2 text-left hover:border-slate-400">
+              <FileText size={16} className="mt-0.5 shrink-0 text-slate-400" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium text-slate-800">{x.fuente}</span>
+                <span className="block truncate text-[11px] text-slate-500">
+                  {x.nota ?? (x.paginas ? `Extracto público: páginas ${x.paginas.join(", ")} del original` : x.nombre)}
+                </span>
+              </span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${COLOR_DOC[x.tipo]}`}>{TIPO_DOC[x.tipo]}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <input ref={elegir} type="file" accept="application/pdf,.pdf" className="hidden"
+        onChange={async (ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (f) await onSubir(f, tipo); }} />
+      <div className="flex items-center gap-2">
+        <select value={tipo} onChange={(ev) => setTipo(ev.target.value as TipoDocumento)}
+          className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700 outline-none">
+          <option value="resolucion">Resolución</option>
+          <option value="observacion">Observación</option>
+          <option value="antecedente">Antecedente</option>
+        </select>
+        <button disabled={ocupado} onClick={() => elegir.current?.click()}
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-300 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+          <Upload size={13} /> Subir PDF
+        </button>
       </div>
-      <div className="mt-1 truncate text-xs font-medium text-slate-800">{a.tipo === "solicitud" ? "Solicitud" : a.titulo.split(" · ")[0]}</div>
-      <div className="text-[11px] text-slate-500">{detalle}</div>
+    </Seccion>
+  );
+}
+
+// Vista previa legible de cada archivo de la carpeta: sus datos reales, no un dibujo.
+function Miniatura({ a, borrador, onClick }: { a: Archivo; borrador: boolean; onClick: () => void }) {
+  const Icono = a.tipo === "solicitud" ? FileText : a.tipo === "checklist" ? ListChecks : a.tipo === "respuesta" ? Reply : Mail;
+  const detalle = a.tipo === "solicitud" ? `${a.campos.filter((x) => x.valor != null).length} de ${a.campos.length} campos`
+    : a.tipo === "checklist" ? `${a.items.filter((x) => x.listo).length} de ${a.items.length} listos`
+    : a.tipo === "respuesta" ? `${a.puntos.filter((x) => x.resuelto).length} de ${a.puntos.length} respondidos` : "para firma";
+  const titulo = a.tipo === "solicitud" ? a.titulo : a.titulo.split(" · ")[0];
+  const para = "destinatario" in a ? a.destinatario : null;
+  const MAX = 4;
+  const resto = (n: number) => n > MAX && <li className="text-slate-400">y {n - MAX} más…</li>;
+  return (
+    <button onClick={onClick}
+      className={`group block w-full rounded-lg border bg-white p-3 text-left shadow-sm transition hover:border-slate-400 hover:shadow-md ${borrador ? "border-dashed border-slate-300" : "border-slate-200"}`}>
+      <div className="flex items-start gap-2">
+        <Icono size={15} className="mt-0.5 shrink-0 text-slate-400" />
+        <div className="min-w-0 flex-1">
+          <div className="text-[13px] font-semibold leading-snug text-slate-900">{titulo}</div>
+          <div className="text-[11px] text-slate-500">{para ? `Para ${para} · ` : ""}{detalle}</div>
+        </div>
+        {borrador && <span className="shrink-0 rounded border border-amber-300 px-1.5 text-[10px] font-semibold uppercase text-amber-600">Borrador</span>}
+      </div>
+
+      <ul className="mt-2 space-y-0.5 border-t border-slate-100 pl-[23px] pt-2 text-xs">
+        {a.tipo === "solicitud" && <>
+          {a.campos.slice(0, MAX).map((c) => (
+            <li key={c.clave} className="flex gap-2">
+              <span className="w-[42%] shrink-0 truncate text-slate-500">{c.etiqueta}</span>
+              {c.valor == null
+                ? c.no_cargado ? <span className="text-slate-400">no está en lo cargado</span> : <span className="text-amber-700">falta</span>
+                : <span className="truncate font-medium text-slate-800">{c.valor}{c.unidad && !["Sí", "No", "sí", "no"].includes(c.valor) ? ` ${c.unidad}` : ""}</span>}
+            </li>))}
+          {resto(a.campos.length)}
+        </>}
+        {a.tipo === "checklist" && <>
+          {a.items.slice(0, MAX).map((it, i) => (
+            <li key={i} className="flex gap-1.5">
+              {it.listo ? <Check size={13} className="mt-px shrink-0 text-green-600" /> : <span className="mt-[3px] h-2.5 w-2.5 shrink-0 rounded-full border border-slate-300" />}
+              <span className={`truncate ${it.listo ? "text-slate-800" : "text-slate-500"}`}>{it.texto}</span>
+            </li>))}
+          {resto(a.items.length)}
+        </>}
+        {a.tipo === "respuesta" && <>
+          {a.puntos.slice(0, MAX).map((p, i) => (
+            <li key={i} className="flex gap-1.5">
+              <span className="shrink-0 text-slate-400">{p.numero ?? i + 1}.</span>
+              <span className="min-w-0 flex-1 truncate text-slate-700">{p.texto}</span>
+              <span className={`shrink-0 ${p.resuelto ? "text-green-700" : "text-amber-700"}`}>{p.resuelto ? "respondido" : "pendiente"}</span>
+            </li>))}
+          {resto(a.puntos.length)}
+        </>}
+        {a.tipo === "carta" && <li className="line-clamp-3 text-slate-600">{a.parrafos.join(" ")}</li>}
+      </ul>
+      <div className="mt-1.5 pl-[23px] text-[11px] font-medium text-blue-700 group-hover:underline">Ver documento completo</div>
     </button>
   );
 }

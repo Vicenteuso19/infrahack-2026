@@ -13,6 +13,8 @@ import Ficha from "./Ficha";
 import Marca from "./Marca";
 import ActividadAgentes from "./ActividadAgentes";
 import VisorTerreno from "./VisorTerreno";
+import VisorPdf from "./VisorPdf";
+import { visor } from "@/lib/visor";
 
 export default function ProyectoVista() {
   const { id } = useParams<{ id: string }>();
@@ -28,6 +30,11 @@ export default function ProyectoVista() {
       if (x.confirmada) setPestana("ficha");
     }).catch((e) => setError(e.message));
   }, [id]);
+
+  // Los PDF del proyecto, para que cualquier cita los pueda abrir.
+  const docs = d?.documentos;
+  useEffect(() => { visor.documentos(docs ?? []); }, [docs]);
+  useEffect(() => () => { visor.documentos([]); visor.cerrar(); }, []);
 
   /** Corre una acción sobre el proyecto. Devuelve false si falló, para que quien la pidió no pierda lo que escribió. */
   async function hacer(f: () => Promise<Detalle>): Promise<boolean> {
@@ -157,6 +164,7 @@ export default function ProyectoVista() {
         )}
         {nodo && nodo.tipo !== "entrada" && (
           <PanelNodo
+            key={nodo.id}
             nodo={nodo}
             nodos={d.grafo.nodos}
             proyecto={d.nombre}
@@ -165,8 +173,12 @@ export default function ProyectoVista() {
             onFicha={() => { setSeleccion(null); setPestana("ficha"); }}
             onCerrar={() => setSeleccion(null)}
             onEvento={(ev) => hacer(() => api.evento(d.id, nodo.id, ev))}
+            documentos={d.documentos.filter((x) => x.nodo === nodo.id)}
+            onSubir={(archivo, tipo, nota) => hacer(() => api.subirDocumento(d.id, nodo.id, archivo, tipo, nota))}
+            onPunto={(obs, punto, respuesta, resuelto) => hacer(() => api.responderPunto(d.id, obs, punto, respuesta, resuelto))}
           />
         )}
+        <VisorPdf />
       </div>
     </div>
   );

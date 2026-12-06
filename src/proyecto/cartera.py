@@ -8,13 +8,14 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import unicodedata
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import motor
+from . import documentos as docs, motor, observaciones as obs
 from .ficha import Ficha
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -30,6 +31,8 @@ class Proyecto:
     hilo: str | None = None  # thread de LangGraph, existe desde la confirmación
     aplicables: list = field(default_factory=list)
     predio: dict | None = None  # última consulta del predio en el SII (Croma), como evidencia
+    documentos: list = field(default_factory=list)  # PDF subidos o recibidos (ver documentos.py)
+    observaciones: list = field(default_factory=list)  # puntos que pide cada organismo (ver observaciones.py)
     actualizado: str = ""
 
     @property
@@ -63,9 +66,15 @@ def obtener(id: str) -> Proyecto:
     if not ruta.exists():
         raise KeyError(id)
     try:
-        return Proyecto(**json.loads(ruta.read_text(encoding="utf-8")))
+        p = Proyecto(**json.loads(ruta.read_text(encoding="utf-8")))
     except (TypeError, ValueError) as error:
         raise ValueError(f"El archivo del proyecto {id} está dañado o es de otra versión de la app.") from error
+    semilla = next((s for s in _SEMILLAS if s["id"] == p.id), None)
+    if semilla and not p.documentos:  # casos de ejemplo sembrados antes de que existieran los documentos
+        p.documentos = _documentos_semilla(semilla)
+    if semilla and not p.observaciones:  # idem para las observaciones
+        p.observaciones = _OBSERVACIONES_SEMILLA.get(p.id, lambda: [])()
+    return p
 
 
 def listar() -> list[Proyecto]:
@@ -89,6 +98,9 @@ def vaciar() -> None:
         if hilo:
             motor.borrar_hilo(hilo)
         r.unlink()
+    for d in CARPETA.iterdir():
+        if d.is_dir():
+            shutil.rmtree(d, ignore_errors=True)  # los PDF subidos de cada proyecto
 
 
 def crear(nombre: str) -> Proyecto:
@@ -151,6 +163,8 @@ _SEMILLAS = [
         ("pisos", 26, "p. 1 (2 edificios de 21 pisos y 1 de 26)"), ("viviendas", 596, "p. 1"),
         ("estacionamientos", 458, "p. 1"), ("superficie_construida_m2", 51198, "p. 1")],
      "terreno": {"zona_tipica": False, "intersecta_cauce": False}, "abre_vias": False, "confirmar": True,
+     "archivos": [("mirador_azul_ice_2025_extracto.pdf", "SEA · ICE Mirador Azul 2025", "sea", "fuente", [1, 2, 3, 4, 14]),
+                  ("mirador_azul_rca_2025_extracto.pdf", "SEA · RCA Mirador Azul 2025", "sea", "resolucion", [1, 2])],
      "hitos": [("cip", "aprobado", "simulado para la demo"), ("factibilidad", "aprobado", "simulado para la demo"),
                ("aporte", "aprobado", "simulado para la demo"),
                ("sea", "aprobado", "RCA 202513001136 del 02-04-2025 (real, SEA)"),
@@ -162,6 +176,7 @@ _SEMILLAS = [
         ("superficie_construida_m2", 26113.10, "p. 3"), ("superficie_terreno_m2", 10067.00, "p. 3 (neto)"),
         ("rol_sii", "1-1", "p. 3")],
      "terreno": {"zona_tipica": False, "intersecta_cauce": False}, "abre_vias": False, "confirmar": True,
+     "archivos": [("tangata_manu_rca_2025_extracto.pdf", "SEA · RCA Tangata Manu 2025", "sea", "resolucion", [1, 2, 3, 24])],
      "hitos": [("cip", "aprobado", "simulado para la demo"),
                ("sea", "aprobado", "RCA 202513001232 del 17-06-2025 (real, SEA)"),
                ("factibilidad", "esperando", "simulado para la demo")]},
@@ -172,6 +187,10 @@ _SEMILLAS = [
         ("estacionamientos", 116, "p. 3"), ("superficie_construida_m2", 24405.81, "p. 3"),
         ("superficie_terreno_m2", 1854.96, "p. 3")],
      "terreno": {"intersecta_cauce": False}, "abre_vias": False, "confirmar": True,
+     "archivos": [("monjitas_690_ice_2025_extracto.pdf", "SEA · ICE Monjitas 690 2025", "sea", "fuente", [1, 2, 3, 4, 5, 62, 63]),
+                  ("monjitas_690_rca_2025_extracto.pdf", "SEA · RCA Monjitas 690 2025", "sea", "antecedente", [1, 2, 73]),
+                  ("monjitas_cmn_2022_extracto.pdf", "CMN · Acta 2022 (proyecto base)", "cmn", "antecedente", [39]),
+                  ("monjitas_cmn_2025_extracto.pdf", "CMN · Acta 2025 (adenda)", "cmn", "antecedente", [66])],
      "hitos": [("cip", "aprobado", "simulado para la demo"),
                ("sea", "esperando", "ICE 20251310985 del 09-05-2025; RCA de la modificación por verificar (real, SEA)"),
                ("imiv", "observado", "simulado para la demo: el revisor pide recalcular el flujo con la tasa real")]},
@@ -182,6 +201,8 @@ _SEMILLAS = [
         ("estacionamientos", 538, "p. 2"), ("superficie_construida_m2", 44865.80, "p. 2"),
         ("superficie_terreno_m2", 8757.82, "p. 2")],
      "terreno": {"zona_tipica": False, "intersecta_cauce": False}, "abre_vias": False, "confirmar": True,
+     "archivos": [("vicuna_mackenna_pertinencia_extracto.pdf", "SEA · Pertinencia Vicuña Mackenna", "sea", "resolucion", [2, 3, 7]),
+                  ("vicuna_mackenna_cmn_2018_extracto.pdf", "CMN · Acta 2018 (evaluación SEA)", "cmn", "antecedente", [54])],
      "hitos": [("cip", "aprobado", "simulado para la demo"), ("factibilidad", "aprobado", "simulado para la demo"),
                ("imiv", "aprobado", "simulado para la demo"), ("aporte", "aprobado", "simulado para la demo"),
                ("sea", "aprobado", "RCA 460/2019 del 16-08-2019 (real, SEA)"),
@@ -194,8 +215,55 @@ _SEMILLAS = [
      "conflictos": [("viviendas", 695, "SEA · ICSARA Santa Gema 2026", "p. 66 (antecedente municipal)"),
                     ("superficie_construida_m2", 58572.07, "SEA · ICSARA Santa Gema 2026", "p. 2 (anteproyecto)"),
                     ("superficie_construida_m2", 60130.66, "SEA · ICSARA Santa Gema 2026", "p. 2 (IMIV)")],
-     "terreno": {}, "abre_vias": None, "confirmar": False, "hitos": []},
+     "terreno": {}, "abre_vias": None, "confirmar": False, "hitos": [],
+     "archivos": [("santa_gema_icsara_2026_extracto.pdf", "SEA · ICSARA Santa Gema 2026", "sea", "observacion", [2, 66, 69]),
+                  ("santa_gema_pac_2026_extracto.pdf", "SEA · Resolución PAC Santa Gema 2026", "sea", "antecedente", [1, 8])]},
 ]
+
+
+def _icsara_santa_gema() -> list[dict]:
+    """Puntos reales del ICSARA del SEA (carta 20261310345, 28-01-2026), página 2 del original."""
+    pts = [
+        ("1.1", "Se solicita al Titular actualizar la fecha de inicio y término para cada fase del Proyecto "
+                "(Construcción, Operación), acorde al formato presentado.", [],
+         "Completar la tabla de fechas de construcción y operación."),
+        ("1.2", "Se solicita aclarar si el Proyecto incluye la construcción de locales comerciales, supermercados, "
+                "restaurantes, por ejemplo, o alguna otra instalación, que requieran descargar aguas al sistema de "
+                "alcantarillado cumpliendo con el D.S N°609/1998 del Ministerio de Obras Públicas.", ["uso"],
+         "Declarar si hay locales u otras descargas y, si las hay, cómo cumplen el DS 609."),
+        ("1.3", "El Titular debe aclarar las superficies declaradas en el Proyecto referidas al Art. 5.1.10 y 5.1.11 "
+                "OGUC: el Anteproyecto aprobado contempla 58.572,07 m², la DIA declara 61.798,84 m² y el IMIV "
+                "aprobado se basa en 60.130,66 m².", ["superficie_construida_m2"],
+         "Elegir la superficie correcta y explicar por qué difiere del anteproyecto y del IMIV."),
+        ("1.4 a", "Se observan diferencias en la superficie de terreno y la superficie total edificada, respecto de lo "
+                  "aprobado en Anteproyecto 09/2025. Revisar, aclarar o corregir.",
+         ["superficie_terreno_m2", "superficie_construida_m2"], "Alinear las superficies con el anteproyecto o justificar."),
+        ("1.4 b", "Se observan diferencias en la altura de los edificios, respecto de lo aprobado en Anteproyecto 09/2025.",
+         ["pisos"], "Confirmar los pisos de cada edificio frente al anteproyecto."),
+        ("1.4 c", "Se observan diferencias en la cantidad de departamentos del conjunto, respecto de lo aprobado en "
+                  "Anteproyecto 09/2025. Revisar, aclarar o corregir.", ["viviendas"],
+         "Elegir entre 693 (DIA) y 695 (anteproyecto) y explicar la diferencia."),
+        ("1.4 d", "Se observa discrepancia en la cantidad de accesos vehiculares y peatonales al conjunto, respecto de lo "
+                  "aprobado en Anteproyecto 09/2025. Revisar, aclarar o corregir.", [],
+         "Corregir la figura de accesos o justificar el cambio."),
+    ]
+    puntos = [obs.punto(t, a, q, numero=n, pagina=2, id=f"sg{i}") for i, (n, t, a, q) in enumerate(pts, 1)]
+    return [obs.nueva("sea", puntos, "real", documento="santa_gema_icsara_2026",
+                      referencia="ICSARA, carta 20261310345", fecha="2026-01-28", id="icsara-santa-gema")]
+
+
+def _imiv_monjitas() -> list[dict]:
+    t, a, q = obs.EJEMPLOS["imiv"][0]
+    return [obs.nueva("imiv", [obs.punto(t, a, q, numero="1", id="mj1")], "ejemplo", id="imiv-monjitas")]
+
+
+_OBSERVACIONES_SEMILLA = {"santa-gema": _icsara_santa_gema, "monjitas-690": _imiv_monjitas}
+
+
+def _documentos_semilla(s: dict) -> list[dict]:
+    return [docs.nuevo(archivo, archivo, tipo, nodo, fuente, paginas,
+                       id=archivo.removesuffix("_extracto.pdf"), extracto=True)
+            for archivo, fuente, nodo, tipo, paginas in s.get("archivos", [])]
 
 
 def _avanzar(p: Proyecto, nodo: str, meta: str, nota: str) -> None:
@@ -227,6 +295,8 @@ def sembrar(forzar: bool = False) -> None:
             f"Armé la ficha desde **{s['doc']}** (documento público del SEA). Cada dato tiene su página."
             + (" Hay valores que no calzan entre antecedentes: elige el correcto antes de confirmar."
                if s.get("conflictos") else "")}])
+        p.documentos = _documentos_semilla(s)
+        p.observaciones = _OBSERVACIONES_SEMILLA.get(s["id"], lambda: [])()
         guardar(p)
         if s["confirmar"]:
             p = confirmar(p, exigir_decisiones=False)

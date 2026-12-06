@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Check, CircleDashed, Download, Quote, X } from "lucide-react";
 import type { Archivo, CampoDoc } from "@/lib/api";
+import { Fuente } from "./VisorPdf";
 
 // Visor de un archivo generado por un agente. Cada campo muestra de dónde salió.
 export default function Documento({ archivo, proyecto, borrador, onCerrar, onFicha }: {
@@ -102,6 +103,27 @@ export default function Documento({ archivo, proyecto, borrador, onCerrar, onFic
               </>
             )}
 
+            {archivo.tipo === "respuesta" && (
+              <>
+                <p className="mb-4">
+                  En respuesta a las observaciones formuladas por {archivo.destinatario}, el titular informa lo siguiente sobre cada punto:
+                </p>
+                <ol className="space-y-4">
+                  {archivo.puntos.map((p, i) => (
+                    <li key={i} className="border-l-2 border-slate-300 pl-3">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Observación {p.numero ?? i + 1}</div>
+                      <p className="italic text-slate-600">«{p.texto}»</p>
+                      <div className="mt-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">Respuesta</div>
+                      {p.resuelto
+                        ? <p>{p.respuesta}</p>
+                        : <p className="no-imprimir rounded bg-amber-50 px-1.5 py-0.5 text-amber-700 ring-1 ring-amber-300">pendiente: respóndelo en el panel del trámite</p>}
+                    </li>
+                  ))}
+                </ol>
+                <div className="mt-14 w-1/2 border-t border-slate-400 pt-1 text-center text-[11px] text-slate-500">Firma del titular</div>
+              </>
+            )}
+
             {archivo.tipo === "carta" && (
               <div className="space-y-4">
                 {archivo.parrafos.map((p, i) => <p key={i}>{p}</p>)}
@@ -120,7 +142,11 @@ function FilaCampo({ c, onFicha }: { c: CampoDoc; onFicha: () => void }) {
     <tr className="border-b border-slate-200">
       <td className="w-[42%] py-2 pr-3 align-top text-slate-500">{c.etiqueta}</td>
       <td className="py-2 align-top">
-        {c.valor == null ? (
+        {c.valor == null && c.no_cargado ? (
+          <span className="text-slate-400" title="El trámite figura como enviado en este caso de ejemplo; el dato no viene en los documentos públicos que cargamos.">
+            no está en los documentos públicos cargados
+          </span>
+        ) : c.valor == null ? (
           <button onClick={onFicha} className="no-imprimir rounded bg-amber-50 px-1.5 py-0.5 text-amber-700 ring-1 ring-amber-300 hover:bg-amber-100">
             falta: completar en la ficha
           </button>
@@ -132,7 +158,7 @@ function FilaCampo({ c, onFicha }: { c: CampoDoc; onFicha: () => void }) {
             <span className="no-imprimir absolute left-0 top-full z-10 hidden w-72 pt-1.5 group-hover:block">
               <span className="block rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-xl">
                 <span className="flex items-center gap-1 font-semibold text-slate-700">
-                  <Quote size={12} /> Fuente: {c.fuente}
+                  <Quote size={12} className="shrink-0" /> <span>Fuente: <Fuente texto={c.fuente} /></span>
                 </span>
                 {c.cita && <span className="mt-1 block italic text-slate-600">«{c.cita}»</span>}
                 <button onClick={onFicha} className="mt-2 block text-blue-700 hover:underline">Corregir en la ficha</button>

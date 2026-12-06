@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AlertTriangle, Pencil } from "lucide-react";
 import { api, type Campo, type Detalle } from "@/lib/api";
 import PredioSii from "./PredioSii";
+import { Fuente } from "./VisorPdf";
 
 export default function Ficha({ d, ocupado, hacer }: { d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => void }) {
   const grupos = [
@@ -31,6 +32,8 @@ function Fila({ c, d, ocupado, hacer }: { c: Campo; d: Detalle; ocupado: boolean
   const [editando, setEditando] = useState(false);
   const [valor, setValor] = useState(c.valor ?? "");
   const conflicto = c.alternativas.length > 0;
+  // con la ficha confirmada solo se completan los datos que faltan y no deciden qué trámites aplican
+  const vacio = c.valor == null && c.grupo !== "terreno";
 
   const guardar = () => {
     setEditando(false);
@@ -51,13 +54,15 @@ function Fila({ c, d, ocupado, hacer }: { c: Campo; d: Detalle; ocupado: boolean
           />
         ) : (
           <button
-            disabled={d.confirmada || ocupado}
+            disabled={(d.confirmada && !vacio) || ocupado}
             onClick={() => { setValor(c.deducido ? "" : c.valor ?? ""); setEditando(true); }}
             className="group flex items-center gap-1.5 text-right text-sm font-medium disabled:cursor-default"
-            title={d.confirmada ? undefined : "Editar: la fuente pasa a ser tuya"}
+            title={d.confirmada ? (vacio ? "Completar: falta este dato" : undefined) : "Editar: la fuente pasa a ser tuya"}
           >
             {c.valor == null
-              ? <span className="font-normal text-slate-300">sin dato</span>
+              ? d.confirmada
+                ? <span className="font-normal text-blue-700 group-hover:underline">completar</span>
+                : <span className="font-normal text-slate-300">sin dato</span>
               : c.deducido
                 ? <span className="font-normal italic text-slate-500">{c.valor} <span className="not-italic text-[10px]">(deducido)</span></span>
                 : c.valor}
@@ -66,7 +71,7 @@ function Fila({ c, d, ocupado, hacer }: { c: Campo; d: Detalle; ocupado: boolean
         )}
       </div>
       {c.fuente && !conflicto && (
-        <div className="mt-0.5 truncate text-right text-[11px] text-slate-400" title={c.cita || c.fuente}>{c.fuente}</div>
+        <div className="mt-0.5 truncate text-right text-[11px] text-slate-400" title={c.cita || c.fuente}><Fuente texto={c.fuente} /></div>
       )}
       {conflicto && (
         <div className="mt-2 space-y-1">
