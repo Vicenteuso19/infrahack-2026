@@ -9,7 +9,7 @@ import {
 import { Bot, Check, ChevronsLeftRight, CircleDashed, Clock, Eye, EyeOff, FileText, Hourglass, LoaderCircle, Minus, Play, TriangleAlert, X } from "lucide-react";
 import type { AristaGrafo, NodoGrafo, TrabajoAgente } from "@/lib/api";
 import { ESTADOS } from "@/lib/estados";
-import { claveArista, DURACION_ARISTA_MS, registrarAristas, reproducirAristas, tiempoDeArista, type MovimientoAristas } from "@/lib/movimientoAristas";
+import { claveArista, DURACION_ARISTA_MS, proximaPasadaArista, registrarAristas, reproducirAristas, tiempoDeArista, type MovimientoAristas } from "@/lib/movimientoAristas";
 import IconoAgente from "./IconoAgente";
 
 const ANCHO = 220;
@@ -41,7 +41,7 @@ type DatosEtapa = {
   titulo: string; resumen: string; tono: Tono; plegada: boolean; estados: NodoGrafo["estado"][];
   ancho: number; alto: number; retraso: number; onPlegar: () => void;
 };
-type DatosArista = { color: string; ancho: number; estilo: React.CSSProperties; opacidad: number;
+type DatosArista = { color: string; ancho: number; estilo: React.CSSProperties; opacidad: number; repetir: boolean;
   evento: { clave: string; inicio: number; retraso: number; inicial: boolean } | null };
 
 const ICONO = {
@@ -186,27 +186,48 @@ function Trazo(props: EdgeProps<Edge<DatosArista>>) {
   const base = useRef<SVGPathElement>(null);
   const marca = useRef<SVGPathElement>(null);
   const opacidad = d.opacidad;
+  const repetir = d.repetir;
   useLayoutEffect(() => {
     const linea = base.current, destello = marca.current;
     if (!linea || !destello) return;
     destello.style.visibility = "hidden";
     if (!claveEvento) { linea.style.opacity = "0"; return; }
+    const reducido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let animacion: Animation | undefined;
+    let temporizador: ReturnType<typeof setTimeout> | undefined;
+    const pasada = (retraso: number, primera: boolean) => {
+      animacion?.cancel();
+      linea.style.opacity = primera && !reducido ? "0" : String(opacidad);
+      destello.style.visibility = "visible";
+      destello.style.strokeDasharray = reducido ? "none" : "1";
+      destello.style.strokeDashoffset = reducido ? "0" : "1";
+      animacion = destello.animate(reducido
+        ? [{ opacity: 0 }, { opacity: opacidad, offset: .5 }, { opacity: 0 }]
+        : [{ strokeDashoffset: "1" }, { strokeDashoffset: "0" }],
+        { duration: DURACION_ARISTA_MS, delay: retraso, easing: "ease-out", fill: "both", iterations: 1 });
+      animacion.onfinish = () => {
+        linea.style.opacity = String(opacidad);
+        destello.style.visibility = "hidden";
+        animacion?.cancel();
+      };
+    };
     const tiempo = tiempoDeArista(inicioEvento, esperaEvento, Date.now());
-    if (!tiempo || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      linea.style.opacity = String(opacidad);
-      return;
-    }
-    linea.style.opacity = inicial ? "0" : String(opacidad);
-    destello.style.visibility = "visible";
-    const animacion = destello.animate([{ strokeDashoffset: "1" }, { strokeDashoffset: "0" }],
-      { duration: DURACION_ARISTA_MS, delay: tiempo.retraso, easing: "ease-out", fill: "both", iterations: 1 });
-    animacion.onfinish = () => {
+    if (tiempo) pasada(tiempo.retraso, inicial);
+    else linea.style.opacity = String(opacidad);
+    const programar = () => {
+      temporizador = setTimeout(() => {
+        pasada(0, false);
+        programar();
+      }, proximaPasadaArista(inicioEvento + esperaEvento, Date.now()));
+    };
+    if (repetir) programar();
+    return () => {
+      clearTimeout(temporizador);
+      if (animacion) { animacion.onfinish = null; animacion.cancel(); }
       linea.style.opacity = String(opacidad);
       destello.style.visibility = "hidden";
-      animacion.cancel();
     };
-    return () => { animacion.onfinish = null; animacion.cancel(); };
-  }, [claveEvento, inicioEvento, esperaEvento, inicial, opacidad]);
+  }, [claveEvento, inicioEvento, esperaEvento, inicial, opacidad, repetir]);
 
   return (
     <>
@@ -416,6 +437,8 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada, act
       id: `${u.origen}>${u.destino}`, source: u.origen, target: u.destino, type: "trazo",
       data: {
         color,
+        repetir: activa && u.a.some((a) => actividad.some((t) => t.nodo === a.destino &&
+          t.agente === porId[a.destino]?.agente && t.estado === "trabajando")),
         evento: ultimo ? { clave: u.a.map((a) => `${claveArista(a)}:${movimiento?.eventos[claveArista(a)]?.version}`).sort().join("|"),
           inicio: ultimo.inicio, retraso: ultimo.escalonada ? Math.max(0, u.retraso - PASO_MS + 120) : 0,
           inicial: eventos.every((e) => e.version === 0) } : null,

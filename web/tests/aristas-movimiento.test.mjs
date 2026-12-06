@@ -11,7 +11,7 @@ const modulo = new Module(nombreArchivo);
 modulo._compile(ts.transpileModule(fs.readFileSync(ruta, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText, nombreArchivo);
-const { registrarAristas, reproducirAristas, tiempoDeArista } = modulo.exports;
+const { registrarAristas, reproducirAristas, tiempoDeArista, proximaPasadaArista } = modulo.exports;
 
 const nodos = () => ['a', 'b', 'c', 'd'].map(id => ({ id, agente: `agente_${id}`, estado: 'pendiente' }));
 const aristas = [
@@ -20,6 +20,19 @@ const aristas = [
 ];
 const trabajo = (id = 'revision-1') => ({ id, nodo: 'b', agente: 'agente_b', estado: 'trabajando',
   tarea: 'Leyendo', actualizado: '2026-12-06T12:00:00Z' });
+
+test('las pasadas mantienen cinco segundos entre inicios y no se aceleran con las consultas', () => {
+  assert.equal(proximaPasadaArista(1000, 1000), 5000);
+  assert.equal(proximaPasadaArista(1000, 1800), 4200);
+  assert.equal(proximaPasadaArista(1000, 5999), 1);
+  assert.equal(proximaPasadaArista(1000, 6000), 5000);
+  assert.equal(proximaPasadaArista(1000, 6010), 4990);
+});
+
+test('un navegador retrasado salta los intervalos vencidos y conserva la pausa', () => {
+  assert.equal(proximaPasadaArista(1000, 17200), 3800);
+  assert.equal(proximaPasadaArista(1000, 21000), 5000);
+});
 
 test('una conexión remontada continúa su pasada y permanece quieta cuando ya terminó', () => {
   assert.deepEqual(tiempoDeArista(1000, 200, 1000), { retraso: 200, restante: 1000 });

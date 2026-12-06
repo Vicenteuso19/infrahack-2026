@@ -1,12 +1,19 @@
 import type { AristaGrafo, NodoGrafo, TrabajoAgente } from "./api";
 
 export const DURACION_ARISTA_MS = 800;
+export const INTERVALO_ARISTA_MS = 5000;
 export const claveArista = (a: Pick<AristaGrafo, "origen" | "destino">) => `${a.origen}>${a.destino}`;
 
 export function tiempoDeArista(inicio: number, espera: number, ahora: number) {
   const retraso = espera - (ahora - inicio);
   const restante = retraso + DURACION_ARISTA_MS;
   return restante > 0 ? { retraso, restante } : null;
+}
+
+/** Mantiene la cadencia aunque haya retrasos del navegador, sin acumular pasadas pendientes. */
+export function proximaPasadaArista(inicio: number, ahora: number) {
+  const siguiente = Math.max(1, Math.floor((ahora - inicio) / INTERVALO_ARISTA_MS) + 1);
+  return inicio + siguiente * INTERVALO_ARISTA_MS - ahora;
 }
 
 export type EventoArista = { firma: string; version: number; inicio: number; escalonada: boolean };
