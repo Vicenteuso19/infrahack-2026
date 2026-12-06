@@ -1,3 +1,6 @@
+import limites from "@/data/comunas-piloto.json";
+import { dentroComuna, type LimiteComuna } from "./comunas";
+
 type Ubicacion = {
   direccion: string;
   comuna: string;
@@ -62,9 +65,18 @@ function normalizar(texto: string): string {
 export function ubicacionProyecto(direccion: string, comuna: string): Ubicacion | null {
   const direccionNormalizada = normalizar(direccion);
   const comunaNormalizada = normalizar(comuna);
-  return ubicaciones.find(
+  const encontrada=ubicaciones.find(
     (ubicacion) =>
       normalizar(ubicacion.direccion) === direccionNormalizada &&
       normalizar(ubicacion.comuna) === comunaNormalizada,
   ) ?? null;
+  if(!encontrada)return null;
+  const limite=limites.features.find(f=>normalizar(f.properties.comuna)===comunaNormalizada);
+  // Old reference points must not silently locate the project in another comuna.
+  return limite && dentroComuna(limite as unknown as LimiteComuna,encontrada) ? encontrada : null;
+}
+
+export function puntoEnComuna(comuna:string,punto:{lat:number;lon:number}):boolean{
+  const limite=limites.features.find(f=>normalizar(f.properties.comuna)===normalizar(comuna));
+  return !!limite && dentroComuna(limite as unknown as LimiteComuna,punto);
 }

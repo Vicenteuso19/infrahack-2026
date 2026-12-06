@@ -3,16 +3,17 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Box, Expand, ExternalLink, Layers3, Minus, Plus, RotateCcw, RotateCw, X } from "lucide-react";
 import type { Detalle } from "@/lib/api";
-import { ubicacionProyecto } from "@/lib/ubicaciones";
+import { puntoEnComuna, ubicacionProyecto } from "@/lib/ubicaciones";
 import { CAMARA_INICIAL, dimensiones, escena, numeroFicha, type Camara, type Punto3 } from "@/lib/terreno3d";
 import { coordenadasValidas, type Entorno } from "@/lib/entorno";
 import EscenaEntorno from "./EscenaEntorno";
 import { useCamaraFluida } from "./useCamaraFluida";
+import UbicacionProyecto from "./UbicacionProyecto";
 
 const formato = (n: number) => n.toLocaleString("es-CL", { maximumFractionDigits: 1 });
 const limitar = (n: number,min: number,max: number) => Math.max(min,Math.min(max,n));
 
-export default function VisorTerreno({ d, seleccion, onSeleccion }: { d: Detalle; seleccion: string | null; onSeleccion: (id: string | null) => void }) {
+export default function VisorTerreno({ d, seleccion, onSeleccion, hacer }: { d: Detalle; seleccion: string | null; onSeleccion: (id: string | null) => void; hacer:(f:()=>Promise<Detalle>)=>Promise<boolean> }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const [abierto,setAbierto] = useState(false);
   const [camara,setCamara] = useCamaraFluida();
@@ -31,11 +32,13 @@ export default function VisorTerreno({ d, seleccion, onSeleccion }: { d: Detalle
   const nodo = d.grafo.nodos.find((n)=>n.id===seleccion);
   const resaltaTerreno = !!seleccion && ["terreno","normas_prc","cip","cmn","dga_cauce"].includes(seleccion);
   const ubicacion = ubicacionProyecto(d.resumen.direccion ?? "",d.resumen.comuna ?? "");
-  const siiActual = d.predio && d.predio.consulta.comuna?.toLocaleLowerCase("es") === (d.resumen.comuna ?? "").toLocaleLowerCase("es")
+  const siiActual = d.predio && !d.predio.synthetic && d.predio.modo!=="demo" && d.predio.encontrado && d.predio.vigente && d.predio.consulta.comuna?.toLocaleLowerCase("es") === (d.resumen.comuna ?? "").toLocaleLowerCase("es")
     && d.predio.consulta.rol === campo("rol_sii")?.valor;
-  const coords = siiActual ? d.predio?.coordenadas : null;
+  const siiPunto = siiActual ? d.predio?.coordenadas : null;
+  const coords = siiPunto && puntoEnComuna(d.resumen.comuna??"",siiPunto) ? siiPunto : null;
   const sinConflictos = !["direccion","comuna","rol_sii"].some(c=>campo(c)?.alternativas.length);
-  const centro = sinConflictos ? (coords && coordenadasValidas(coords) ? coords : ubicacion) : null;
+  const confirmada = d.ubicacion?.vigente && coordenadasValidas(d.ubicacion) ? d.ubicacion : null;
+  const centro = sinConflictos ? (confirmada ?? (coords && coordenadasValidas(coords) ? coords : ubicacion)) : null;
   const lat = centro?.lat, lon = centro?.lon;
   const ubicacionClave = `${lat},${lon}`;
   const clave = `${ubicacionClave}/${intento}`;
@@ -51,7 +54,7 @@ export default function VisorTerreno({ d, seleccion, onSeleccion }: { d: Detalle
       .catch(error=>{if(!abortar.signal.aborted)setResultado(anterior=>({clave,datos:anterior?.clave.startsWith(`${ubicacionClave}/`)?anterior.datos:undefined,error:error instanceof Error?error.message:"No se pudo cargar el entorno"}));});
     return ()=>abortar.abort();
   },[lat,lon,clave,ubicacionClave,intento]);
-  const mapa = coords ? `https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lon}#map=18/${coords.lat}/${coords.lon}` : ubicacion?.mapa;
+  const mapa = centro ? `https://www.openstreetmap.org/?mlat=${centro.lat}&mlon=${centro.lon}#map=18/${centro.lat}/${centro.lon}` : undefined;
   const ampliar = () => { setAbierto(true); dialogo.current?.showModal(); };
   const zoom = (delta: number) => setCamara((c)=>({...c,zoom:limitar(c.zoom+delta,0.6,4)}));
 
@@ -88,6 +91,7 @@ export default function VisorTerreno({ d, seleccion, onSeleccion }: { d: Detalle
           <button type="button" onClick={ampliar} className="font-semibold text-indigo-600">Explorar ↗</button>
         </div>
       </div>
+      <UbicacionProyecto key={`${d.id}/${d.resumen.direccion}/${d.resumen.comuna}`} d={d} hacer={hacer}/>
     </section>
 
     <dialog ref={dialogo} aria-labelledby={titulo} onClose={()=>setAbierto(false)}

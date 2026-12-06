@@ -151,6 +151,7 @@ export type Detalle = {
   predio: Predio | null; croma: boolean;
   grafo: { nodos: NodoGrafo[]; aristas: AristaGrafo[]; bitacora: string[] };
   documentos: DocumentoPdf[];
+  ubicacion: {lat:number;lon:number;direccion:string;comuna:string;origen:"busqueda"|"mapa"|"manual";fuente:string;confirmado_en:string;vigente:boolean}|null;
   actividad: TrabajoAgente[];
 };
 
@@ -181,6 +182,8 @@ const json = (method: string, body?: unknown): RequestInit => ({
 });
 
 export const api = {
+  guardarUbicacion: (id:string, punto:{lat:number;lon:number;direccion:string;comuna:string;origen:string}) =>
+    pedir<Detalle>(`/proyectos/${id}/ubicacion`,json("PUT",punto)),
   cartera: () => pedir<Resumen[]>("/cartera"),
   reiniciar: () => pedir<Resumen[]>("/cartera/reiniciar", json("POST")),
   crear: (nombre: string) => pedir<Detalle>("/proyectos", json("POST", { nombre })),

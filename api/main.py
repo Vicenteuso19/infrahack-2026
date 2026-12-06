@@ -4,6 +4,7 @@ Correr con:  .venv/Scripts/python -m uvicorn api.main:app --reload --port 8000
 """
 import functools
 import io
+import sqlite3
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -21,7 +22,7 @@ sys.path.insert(0, str(RAIZ / "src"))
 load_dotenv(RAIZ / ".env")
 
 from croma_infra import CromaError  # noqa: E402
-from proyecto import actividad, carpeta, cartera, documentos, enlaces, especialistas, motor, observaciones, predio  # noqa: E402
+from proyecto import actividad, carpeta, cartera, documentos, enlaces, especialistas, motor, observaciones, predio, ubicacion  # noqa: E402
 from proyecto.extraccion import Extraido, Fragmento, leer_pdf, llm_configurado  # noqa: E402
 from proyecto.ficha import CAMPOS, FUENTE_ARQUITECTO, PRIORIDAD, convertir  # noqa: E402
 from proyecto.organismos import deducidos  # noqa: E402
@@ -166,6 +167,7 @@ def detalle(p: cartera.Proyecto) -> dict:
             "puede_confirmarse": {"ok": ok, "motivo": motivo}, "ficha": campos,
             "conflictos": ficha.conflictos(), "mensajes": p.mensajes, "llm": llm_configurado(),
             "predio": predio.contraste(ficha, p.predio), "croma": predio.croma_configurado(),
+            "ubicacion": ubicacion.publico(ficha, p.ubicacion),
             "firecrawl": enlaces.firecrawl_configurado(),
             "aviso": aviso, "resumen": cartera.resumen(p), "grafo": observaciones.anotar(vista, p.observaciones, ficha),
             "documentos": [documentos.publico(p.id, d) for d in p.documentos],
@@ -173,6 +175,59 @@ def detalle(p: cartera.Proyecto) -> dict:
 
 
 # ---------------------------------------------------------------- cartera
+@app.get("/api/ubicaciones/comunas")
+def comunas_piloto():
+    return ubicacion.comunas()
+
+
+class BusquedaUbicacion(BaseModel):
+    direccion: str
+    comuna: str
+
+
+@app.post("/api/ubicaciones/buscar")
+def buscar_ubicacion(b: BusquedaUbicacion):
+    try:
+        return ubicacion.buscar(b.direccion, b.comuna)
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+    except (ConnectionError, sqlite3.Error) as error:
+        raise HTTPException(503, "La búsqueda no está disponible. Usa el mapa o las coordenadas.") from error
+
+
+class PuntoUbicacion(BusquedaUbicacion):
+    lat: float
+    lon: float
+    origen: str = "manual"
+
+
+@app.put("/api/proyectos/{id}/ubicacion")
+@exclusivo
+def guardar_ubicacion(id: str, u: PuntoUbicacion):
+    p = _proyecto(id)
+    try:
+        punto = ubicacion.nueva(u.direccion, u.comuna, u.lat, u.lon, u.origen)
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+    ficha = p.f
+    antes = (motor.aplicables(ficha), motor.indecisos(ficha))
+    confirmada = ficha.confirmada
+    if any(ficha.datos.get(c) and ficha.datos[c].alternativas for c in ("direccion", "comuna")):
+        raise HTTPException(409, "Resuelve los conflictos de dirección y comuna en la ficha antes de confirmar el punto.")
+    for clave, valor in (("direccion", punto["direccion"]), ("comuna", punto["comuna"])):
+        if ubicacion.plano(str(ficha.valor(clave) or "")) != ubicacion.plano(valor):
+            _editable(p, clave)
+            ficha.datos.pop(clave, None)
+            ficha.registrar(clave, valor, FUENTE_ARQUITECTO, "Confirmado junto al punto del mapa")
+    if p.hilo:
+        ficha.confirmada = confirmada
+        if (motor.aplicables(ficha), motor.indecisos(ficha)) != antes:
+            raise HTTPException(409, "La ubicación propuesta cambia qué trámites aplican. Revisa la ficha antes de continuar.")
+    p.ubicacion = punto
+    p.ficha = ficha.a_dict()
+    return detalle(cartera.guardar(p))
+
+
 @app.get("/api/cartera")
 def ver_cartera():
     return [cartera.resumen(p) for p in cartera.listar()]
