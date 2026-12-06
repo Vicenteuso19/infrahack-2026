@@ -1,18 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AlertTriangle, Pencil } from "lucide-react";
 import { api, type Campo, type Detalle } from "@/lib/api";
 import PredioSii from "./PredioSii";
 import { Fuente } from "./VisorPdf";
 
-export default function Ficha({ d, ocupado, hacer }: { d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => void }) {
+export default function Ficha({ d, ocupado, hacer, vistaTerreno }: { d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => void; vistaTerreno?:ReactNode }) {
   const grupos = [
     { id: "proyecto", titulo: "Proyecto (lo declara el titular)" },
     { id: "terreno", titulo: "Predio (capas públicas)" },
   ];
   return (
-    <div className="flex-1 overflow-auto">
+    <div className="min-h-0 flex-1 overflow-auto">
+      {vistaTerreno && <div className="px-4 pt-4">{vistaTerreno}</div>}
       {grupos.map((g) => (
         <section key={g.id} className="px-4 py-3">
           <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{g.titulo}</h3>

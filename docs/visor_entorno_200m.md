@@ -1,8 +1,10 @@
 # Visor 3D: entorno de 200 metros
 
-En un proyecto, abrir **Terreno 3D → Ampliar**. El punto central es la ubicación de referencia ya registrada en la aplicación; no se geocodifican direcciones nuevas ni se inventan coordenadas. Si hay conflicto en dirección, comuna o rol, o no hay coordenadas, se mantiene la vista conceptual y se explica qué falta.
+En un proyecto, abrir **Ficha**. El mapa aparece en un cuadro encima de los datos; **Ampliar** abre la vista grande. El punto central es la ubicación de referencia ya registrada en la aplicación; no se geocodifican direcciones nuevas ni se inventan coordenadas. Si hay conflicto en dirección, comuna o rol, o no hay coordenadas, se mantiene la vista conceptual y se explica qué falta.
 
 El círculo representa 200 metros de radio. El proyecto permanece morado; los edificios vecinos son grises. Las capas de calles, edificios, volumen propuesto y retícula pueden ocultarse por separado. El giro, zoom, teclado y selección de nodos se conservan.
+
+El visor ocupa espacio dentro de la ficha y no se superpone al grafo. La rueda controla el zoom al hacer clic en el mapa; antes de darle foco permite desplazar la ficha. El zoom reutiliza el contenido SVG sin reproyectar los edificios, y los movimientos se acumulan como máximo una vez por cuadro. Solo una escena permanece montada al ampliar. Las actualizaciones de OSM conservan el mapa previo mientras llegan los datos nuevos.
 
 ## Datos reales y supuestos
 
@@ -24,6 +26,7 @@ Para renovar un respaldo de forma puntual, con Node 24 o superior:
 cd web
 node scripts/capturar-entornos.mjs -33.4369916 -70.646913
 node --test tests/entorno.test.mjs
+node --test tests/visor-rendimiento.test.mjs
 ```
 
 La API pública se usa para estos pequeños extractos de la demo. Para operar a gran escala se debe preparar un proveedor o extracto regional propio y una caché persistente.
