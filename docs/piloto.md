@@ -8,8 +8,8 @@ Resumen del documento [Agentes para permisos: escalabilidad y piloto](https://cl
 
 - **Dónde:** Providencia y Maipú, durante **6 meses**. Son las comunas donde partió el piloto de Revi en septiembre de 2025 ([Pauta, ago. 2026](https://www.pauta.cl/actualidad/2026/08/17/alcaldes-de-la-rm-destacan-avances-de-revi-herramienta-con-ia-ya-ha-revisado-mas-de-1-500-permisos-de-construccion.html)), así que sus DOM ya trabajan con IA y con la CChC.
 - **Perfiles opuestos:** Providencia (densificación, zonas típicas CMN, IMIV en ejes congestionados) y Maipú (proyectos más grandes en la RM, zona saturada, donde pesan los umbrales SEA).
-- **Proyectos:** edificios residenciales de 5 a 20 pisos y 40 a 300 viviendas; 10 a 15 proyectos reales de 3 a 5 oficinas de arquitectura. Se excluyen obras menores (ya cubiertas por la Ley 21.718).
-- **Actores:** oficinas de arquitectura (usuario), DOM Providencia y Maipú (revisan y firman), CChC/Revi (nodo de pre-revisión), SEREMITT RM (IMIV), sanitarias (Aguas Andinas, SMAPA), Oficina de Autorizaciones Sectoriales / SUPER (observador, futuro convenio).
+- **Proyectos:** edificios residenciales de 5 a 20 pisos y 40 a 300 viviendas; 10 a 15 proyectos reales de 2 o 3 inmobiliarias, cada una con varios proyectos en trámite, junto a sus arquitectos y consultores. Se excluyen obras menores (ya cubiertas por la Ley 21.718).
+- **Actores:** inmobiliarias (usuario: jefe de proyecto), arquitectos y consultores (colaboradores), DOM Providencia y Maipú (revisan y firman), CChC/Revi (nodo de pre-revisión), SEREMITT RM (IMIV), sanitarias (Aguas Andinas, SMAPA), Oficina de Autorizaciones Sectoriales / SUPER (observador, futuro convenio).
 - **Por verificar:** si ambas ingresan por DOM en Línea y si su PRC en GeoIDE trae densidad y altura.
 
 ### Métricas (contra línea base de las mismas DOM)
@@ -21,6 +21,8 @@ Resumen del documento [Agentes para permisos: escalabilidad y piloto](https://cl
 | Trámites sectoriales descubiertos después del ingreso DOM | 0 |
 | Admisibilidad aprobada al primer intento (Ley 21.826) | 90% |
 | Días con pelota identificada | 100% del ciclo |
+| Proyectos de la cartera con próximo trámite y responsable visibles | 100% |
+| Plazos vencidos sin alerta previa | 0 |
 | Proyectos activos al mes 6 | 80% |
 
 ## Escalabilidad en 4 niveles

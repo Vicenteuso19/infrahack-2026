@@ -2,6 +2,8 @@
 
 > El arquitecto describe su proyecto **una sola vez**, conversando o subiendo sus PDF. El agente titular lo convierte en una **ficha con cada dato y su fuente**, el arquitecto la **confirma** y con eso el sistema ya sabe **qué preguntarle a cada organismo**.
 
+El arquitecto actúa por la **inmobiliaria**, que es el titular y el usuario principal (ver [solucion.md](solucion.md)). Cada ficha confirmada es un proyecto más en la **vista de cartera** de la inmobiliaria.
+
 ## Por qué es el primer paso
 
 Hoy el arquitecto repite los mismos datos (dirección, pisos, viviendas, superficies) en cada portal y ante cada organismo, y descubre tarde los trámites que le faltaban. La ficha resuelve las dos cosas: se llena una vez y de ella salen todas las consultas.

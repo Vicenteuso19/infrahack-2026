@@ -13,7 +13,7 @@ Para construir un edificio, la inmobiliaria y su arquitecto tienen que descubrir
 
 **Por qué importa (verificado):**
 - Un proyecto inmobiliario pasa por **más de 10 instituciones** (sanitaria, eléctrica, SERVIU, Vialidad, municipio, DOH, SEREMI MINVU, SEREMI Agricultura, entre otras). De **68 meses** entre el estudio de mercado y la recepción, **58 son trámites**. Los inversionistas entrevistados piden una **"ventanilla única"**. Fuente: estudio de Armando Durán, U. de Talca ([El Mostrador, jul. 2024](https://www.elmostrador.cl/agenda-pais/2024/07/12/advierten-que-alta-cantidad-de-tramites-en-proyectos-inmobiliarios-desincentiva-su-desarrollo/)).
-- En 6 inmobiliarias del Biobío (Pocuro, Madesal, entre otras), la suma de plazos legales es **2,3 años y la real 4,7 años**. El permiso de edificación: 30 días legales contra 95 reales, por observaciones de la DOM o documentos faltantes. El IMIV "puede ser gestionado por consultores especializados" ([UCSC, oct. 2024](https://tesis.ucsc.cl/bitstreams/01d08fb6-ff69-4499-8fdc-316cd2c68654/download)).
+- En 6 inmobiliarias del Biobío (Pocuro, Madesal, entre otras), la suma de plazos legales es **2,3 años y la real 4,7 años**. El permiso de edificación: 30 días legales contra 95 reales (medición anterior a la Ley 21.826, que hoy fija 25 días hábiles), por observaciones de la DOM o documentos faltantes. El IMIV "puede ser gestionado por consultores especializados" ([UCSC, oct. 2024](https://tesis.ucsc.cl/bitstreams/01d08fb6-ff69-4499-8fdc-316cd2c68654/download)).
 - **Por verificar:** con qué herramienta coordinan hoy las inmobiliarias sus trámites (planillas, cartas Gantt, software, gestor dedicado). No se encontró fuente; preguntar a un mentor de la CChC.
 
 ## 2. La solución en una frase

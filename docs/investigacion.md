@@ -7,7 +7,7 @@ Resumen del informe [Permisología urbana en Chile: dónde se traba y qué const
 El cuello de botella está en la DOM y en el ir y venir de observaciones, no en la falta de plataformas. Un permiso con plazo legal de 30 días demora en promedio **126 días** (CNEP), y la cadena anteproyecto, permiso y recepción suma **468 días contra 180 ideales** (Colliers 2025). La ADI atribuye el **73,7% del tiempo a las DOM** y el 26,3% al solicitante.
 
 - **Dónde se pierde el tiempo:** expedientes incompletos o inconsistentes (la CChC estima que ~90% del tiempo de revisión se va en detectarlos), criterios distintos entre DOM y revisores, y permisos sectoriales (IMIV, sanitaria, CMN, SEA) pedidos en paralelo sin una vista común.
-- **Qué ya existe:** DOM en Línea (~110 municipios), SUPER (251 trámites sectoriales) y Revi de CChC y CENIA (IA que pre-revisa expedientes en 12 comunas).
+- **Qué ya existe:** DOM en Línea (~110 municipios), SUPER (251 trámites sectoriales) y Revi de CChC y CENIA (IA que pre-revisa expedientes: partió en 12 comunas y a agosto de 2026 está en 17 municipios, con 1.506 expedientes).
 - **Brecha:** nadie une en una sola vista el proyecto completo, con todos sus permisos, organismos, observaciones y estado, ni traduce la normativa de un predio a una lista de qué pedir y a quién.
 
 ## Plazos reales
@@ -39,7 +39,7 @@ Los plazos en días hábiles permiten calcular semáforos por expediente, y la a
 |---|---|---|
 | DOM en Línea (MINVU) | Ingreso digital de ~100 trámites DOM en 110 municipios | Dos tercios de las DOM siguen manuales; solo ve el tramo municipal |
 | SUPER | Estado de 251 trámites sectoriales | Sigue trámites, no proyectos; no dice qué trámites necesita un proyecto |
-| [Revi (CChC + CENIA)](https://www.24horas.cl/actualidad/nacional/cchc-y-cenia-lanzan-herramienta-de-ia-para-acelerar-tramitacion-de-permisos) | Clara pre-revisa para el solicitante; Norman redacta observaciones para la DOM. 12 municipios, reduce 25-30% el tiempo de revisión | No lee planos; solo permiso DOM, no sectoriales |
+| [Revi (CChC + CENIA)](https://www.24horas.cl/actualidad/nacional/cchc-y-cenia-lanzan-herramienta-de-ia-para-acelerar-tramitacion-de-permisos) | Clara pre-revisa para el solicitante; Norman redacta observaciones para la DOM. 12 municipios al lanzamiento; 17 y 1.506 expedientes a ago. 2026 ([Pauta](https://www.pauta.cl/actualidad/2026/08/17/alcaldes-de-la-rm-destacan-avances-de-revi-herramienta-con-ia-ya-ha-revisado-mas-de-1-500-permisos-de-construccion.html)); reduce 25-30% el tiempo de revisión | No lee planos; solo permiso DOM, no sectoriales |
 | SEIM | Ingreso y evaluación de IMIV | Otro portal y otro expediente |
 | Portal IPT (MINVU) | Vigencia de planes reguladores | Enlaza, no traduce la norma a condiciones del predio |
 
