@@ -14,15 +14,31 @@ export type Propuesta = {
 export type CampoDoc = {
   clave: string; etiqueta: string; valor: string | null; unidad: string;
   fuente: string | null; cita: string | null; deducido: boolean;
+  no_cargado?: boolean; // trámite ya enviado (caso de ejemplo): el dato no está en los documentos cargados
 };
 
 export type Archivo =
   | { id: "solicitud"; tipo: "solicitud"; titulo: string; base: string; destinatario: string; canal: string | null; campos: CampoDoc[]; adjuntos: string[] }
   | { id: "checklist"; tipo: "checklist"; titulo: string; base: string; items: { texto: string; listo: boolean; quien: string }[] }
-  | { id: "carta"; tipo: "carta"; titulo: string; base: string; destinatario: string; parrafos: string[] };
+  | { id: "carta"; tipo: "carta"; titulo: string; base: string; destinatario: string; parrafos: string[] }
+  | { id: "respuesta"; tipo: "respuesta"; titulo: string; base: string; destinatario: string;
+      puntos: { numero: string | null; texto: string; respuesta: string | null; resuelto: boolean }[] };
+
+// Lo que el organismo pide cambiar, punto por punto.
+export type PuntoObservacion = {
+  id: string; numero: string | null; texto: string; pagina: number | null; que_hacer: string | null;
+  respuesta: string | null; resuelto: boolean;
+  afecta: { clave: string; etiqueta: string; unidad: string; valor: string | null; conflicto: boolean }[];
+};
+export type Observacion = {
+  id: string; nodo: string; origen: "real" | "ejemplo" | "manual"; documento: string | null;
+  referencia: string | null; fecha: string; puntos: PuntoObservacion[]; resueltos: number; total: number;
+};
+export type PuntoNuevo = { texto: string; afecta?: string[]; que_hacer?: string | null; ejemplo?: boolean };
 
 export type Carpeta = {
   agente: string | null; borrador: boolean; resumen: string;
+  faltan: string[]; // campos de la solicitud sin dato: sin ellos no se envía
   pasos: { texto: string; hecho: boolean; actual?: boolean }[];
   archivos: Archivo[];
 };
@@ -33,6 +49,7 @@ export type NodoGrafo = {
   catalogo: string | null; columna: number; carril: number;
   estado: Estado; aplica: boolean | null; motivo: string; decision: string | null;
   bloqueado_por: string[]; observaciones: string[]; propuesta: Propuesta | null; carpeta: Carpeta | null;
+  observacion?: Observacion | null; ejemplos_observacion?: PuntoNuevo[];
 };
 
 export type AristaGrafo = {
@@ -75,6 +92,14 @@ export type Predio = {
   coordenadas: { lat: number; lon: number } | null;
 };
 
+export type TipoDocumento = "fuente" | "resolucion" | "observacion" | "antecedente";
+
+// Un PDF del proyecto: subido por la inmobiliaria o recibido de un organismo.
+export type DocumentoPdf = {
+  id: string; nombre: string; url: string; fuente: string; nodo: string | null; tipo: TipoDocumento;
+  paginas: number[] | null; nota: string | null; fecha: string;
+};
+
 export type DatoChat = { clave: string; dato: string; unidad: string; valor: string; fuente?: string; cita?: string; como?: string };
 export type TramiteChat = { id: string; tramite: string; organismo: string; motivo: string };
 export type PreguntaChat = { clave: string; texto: string; para: string | null; tipo: string };
@@ -101,6 +126,11 @@ export type Detalle = {
   llm: boolean; firecrawl: boolean; aviso: string | null; resumen: Resumen;
   predio: Predio | null; croma: boolean;
   grafo: { nodos: NodoGrafo[]; aristas: AristaGrafo[]; bitacora: string[] };
+  documentos: DocumentoPdf[];
+};
+
+export type Evento = {
+  tipo: "envio" | "resolucion"; resultado?: string; nota?: string; puntos?: PuntoNuevo[]; documento?: string;
 };
 
 async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
@@ -129,6 +159,13 @@ export const api = {
     f.append("archivo", archivo);
     return pedir<Detalle>(`/proyectos/${id}/pdf`, { method: "POST", body: f });
   },
+  subirDocumento: (id: string, nodo: string, archivo: File, tipo: TipoDocumento, nota?: string) => {
+    const f = new FormData();
+    f.append("archivo", archivo);
+    f.append("tipo", tipo);
+    if (nota) f.append("nota", nota);
+    return pedir<Detalle>(`/proyectos/${id}/nodos/${nodo}/documentos`, { method: "POST", body: f });
+  },
   editar: (id: string, clave: string, valor: string) =>
     pedir<Detalle>(`/proyectos/${id}/ficha`, json("PATCH", { clave, valor })),
   resolver: (id: string, clave: string, indice: number) =>
@@ -137,6 +174,7 @@ export const api = {
   usarPredio: (id: string, clave: string) =>
     pedir<Detalle>(`/proyectos/${id}/predio/usar`, json("POST", { clave })),
   confirmar: (id: string) => pedir<Detalle>(`/proyectos/${id}/confirmar`, json("POST")),
-  evento: (id: string, nodo: string, ev: { tipo: "envio" | "resolucion"; resultado?: string; nota?: string }) =>
-    pedir<Detalle>(`/proyectos/${id}/nodos/${nodo}`, json("POST", ev)),
+  evento: (id: string, nodo: string, ev: Evento) => pedir<Detalle>(`/proyectos/${id}/nodos/${nodo}`, json("POST", ev)),
+  responderPunto: (id: string, obs: string, punto: string, respuesta: string, resuelto: boolean) =>
+    pedir<Detalle>(`/proyectos/${id}/observaciones/${obs}/puntos/${punto}`, json("POST", { respuesta, resuelto })),
 };

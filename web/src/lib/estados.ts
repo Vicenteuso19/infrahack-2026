@@ -12,3 +12,8 @@ export const ESTADOS: Record<Estado, { etiqueta: string; color: string; suave: s
 };
 
 export const ORDEN_ATENCION: Estado[] = ["observado", "en_curso", "esperando", "falta_dato", "pendiente", "aprobado", "descartado"];
+
+// Cómo se nombra cada tipo de documento del proyecto en la interfaz.
+export const TIPO_DOC: Record<"fuente" | "resolucion" | "observacion" | "antecedente", string> = {
+  fuente: "Documento de la ficha", resolucion: "Resolución", observacion: "Observación", antecedente: "Antecedente",
+};

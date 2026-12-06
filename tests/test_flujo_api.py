@@ -22,7 +22,7 @@ def editar(api, pid, **campos):
 def ficha_lista(api, pid):
     """Datos mínimos y decisiones de terreno tomadas, para que no quede nada sin decidir."""
     editar(api, pid, direccion="Monjitas 690", comuna="Santiago", viviendas=120, pisos=8, uso="residencial",
-           estacionamientos=80, superficie_construida_m2=9000, superficie_terreno_m2=1800,
+           estacionamientos=80, superficie_construida_m2=9000, superficie_terreno_m2=1800, rol_sii="123-45", flujo_hora_punta_veh=90,
            zona_tipica="no", intersecta_cauce="no", abre_vias="no", zona_saturada="si")
 
 
@@ -83,7 +83,13 @@ def test_observado_vuelve_y_se_reenvia(api):
     d = evento(api, pid, nodo, "resolucion", resultado="observado", nota="Falta un plano").json()
     assert tramites(d)[nodo]["estado"] == "observado"
     assert "Falta un plano" in " ".join(tramites(d)[nodo]["observaciones"])
-    # el estado «observado» que ve la interfaz ofrece reenviar: tiene que funcionar
+    # no se reenvía con puntos de la observación sin resolver
+    assert evento(api, pid, nodo, "envio").status_code == 409
+    o = tramites(d)[nodo]["observacion"]
+    r = api.post(f"/api/proyectos/{pid}/observaciones/{o['id']}/puntos/{o['puntos'][0]['id']}",
+                 json={"respuesta": "Se agregó el plano", "resuelto": True})
+    assert r.status_code == 200, r.text
+    # resuelta, el estado «observado» que ve la interfaz ofrece reenviar: tiene que funcionar
     r = evento(api, pid, nodo, "envio")
     assert r.status_code == 200, r.text
     assert tramites(r.json())[nodo]["estado"] == "esperando"
@@ -212,3 +218,20 @@ def test_hilo_perdido_se_informa_sin_500(api, datos):
 def test_los_datos_de_prueba_no_tocan_los_reales(api, datos):
     from proyecto import cartera, motor
     assert str(cartera.CARPETA).startswith(str(datos)) and str(motor.BD).startswith(str(datos))
+
+
+def test_no_se_envia_con_campos_faltantes_y_se_completan_con_la_ficha_confirmada(api):
+    pid = nuevo(api)
+    editar(api, pid, direccion="Monjitas 690", comuna="Santiago", viviendas=120, pisos=8, uso="residencial",
+           estacionamientos=80, superficie_construida_m2=9000, superficie_terreno_m2=1800, flujo_hora_punta_veh=90,
+           zona_tipica="no", intersecta_cauce="no", abre_vias="no", zona_saturada="si")
+    assert api.post(f"/api/proyectos/{pid}/confirmar").status_code == 200
+    d = api.get(f"/api/proyectos/{pid}").json()
+    assert "Rol SII" in tramites(d)["cip"]["carpeta"]["faltan"]
+    r = evento(api, pid, "cip", "envio")
+    assert r.status_code == 409 and "Rol SII" in r.json()["detail"]
+    # el dato vacío se puede completar; uno que ya tiene valor, no
+    assert api.patch(f"/api/proyectos/{pid}/ficha", json={"clave": "rol_sii", "valor": "123-45"}).status_code == 200
+    assert api.patch(f"/api/proyectos/{pid}/ficha", json={"clave": "viviendas", "valor": "999"}).status_code == 409
+    assert evento(api, pid, "cip", "envio").status_code == 200
+

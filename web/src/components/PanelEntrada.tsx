@@ -3,6 +3,7 @@
 import { ArrowRight, Check, CircleDashed, FileSearch, MessageSquare, Sparkles, TriangleAlert, X } from "lucide-react";
 import type { AristaGrafo, Campo, NodoGrafo } from "@/lib/api";
 import { ESTADOS } from "@/lib/estados";
+import { Fuente } from "./VisorPdf";
 
 // Qué trámite decide cada condición del predio.
 const DECIDE: Record<string, string> = { zona_tipica: "cmn", intersecta_cauce: "dga_cauce", zona_saturada: "sea" };
@@ -109,7 +110,7 @@ export default function PanelEntrada({ nodo, nodos, aristas, ficha, confirmada, 
                         <span className="text-slate-600">{c.etiqueta}</span>
                         <Valor c={c} />
                       </div>
-                      {c.valor != null && c.fuente && <div className="mt-0.5 truncate text-[11px] text-slate-400" title={c.fuente}>{c.fuente}</div>}
+                      {c.valor != null && c.fuente && <div className="mt-0.5 truncate text-[11px] text-slate-400" title={c.fuente}><Fuente texto={c.fuente} /></div>}
                       {c.valor == null && <div className="mt-0.5 text-[11px] text-amber-700">El agente titular lo preguntará en el chat.</div>}
                       {t && (
                         <button onClick={() => onSeleccion(t.id)} className="mt-1.5 flex items-center gap-1.5 text-xs text-blue-700 hover:underline">
@@ -210,7 +211,7 @@ function FilaDato({ c }: { c: Campo }) {
       </span>
       <span className="text-right">
         <Valor c={c} />
-        {c.fuente && <div className="max-w-[170px] truncate text-[10px] text-slate-400" title={c.cita ? `«${c.cita}»` : c.fuente}>{c.fuente}</div>}
+        {c.fuente && <div className="max-w-[170px] truncate text-[10px] text-slate-400" title={c.cita ? `«${c.cita}»` : c.fuente}><Fuente texto={c.fuente} /></div>}
       </span>
     </li>
   );

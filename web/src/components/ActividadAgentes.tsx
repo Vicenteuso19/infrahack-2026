@@ -11,7 +11,7 @@ const ICONOS = {
 };
 
 const ETIQUETAS: Record<Estado, string> = {
-  en_curso: "Por revisar", observado: "Revisar corrección", esperando: "En organismo",
+  en_curso: "Por revisar", observado: "Revisar observación", esperando: "En organismo",
   pendiente: "En espera", falta_dato: "Faltan datos", aprobado: "Completado", descartado: "No aplica",
 };
 

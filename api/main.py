@@ -3,13 +3,15 @@
 Correr con:  .venv/Scripts/python -m uvicorn api.main:app --reload --port 8000
 """
 import functools
+import io
 import sys
 import threading
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -17,10 +19,11 @@ sys.path.insert(0, str(RAIZ / "src"))
 load_dotenv(RAIZ / ".env")
 
 from croma_infra import CromaError  # noqa: E402
-from proyecto import cartera, enlaces, motor, predio  # noqa: E402
+from proyecto import carpeta, cartera, documentos, enlaces, motor, observaciones, predio  # noqa: E402
 from proyecto.extraccion import Fragmento, leer_pdf, llm_configurado  # noqa: E402
 from proyecto.ficha import CAMPOS, FUENTE_ARQUITECTO, PRIORIDAD, convertir  # noqa: E402
 from proyecto.organismos import deducidos  # noqa: E402
+from proyecto.plantilla import cargar as plantilla  # noqa: E402
 from proyecto.titular import mostrar, responder, respuesta_directa  # noqa: E402
 
 app = FastAPI(title="InfraHack 2026 · Gestor de trámites")
@@ -36,10 +39,13 @@ def _proyecto(id: str) -> cartera.Proyecto:
         raise HTTPException(500, str(error))
 
 
-def _editable(p: cartera.Proyecto) -> None:
-    """Con la ficha confirmada y los trámites en curso, la ficha no se toca."""
-    if p.hilo:
-        raise HTTPException(409, "La ficha ya está confirmada y los trámites están en curso.")
+def _editable(p: cartera.Proyecto, clave: str | None = None) -> None:
+    """Con la ficha confirmada y los trámites en curso, la ficha no se toca. Solo se puede completar
+    un dato que está vacío (clave): llenarlo no cambia nada de lo que ya se aprobó."""
+    vacio = clave and clave not in p.f.datos and clave not in deducidos(p.f)
+    if p.hilo and not vacio:
+        raise HTTPException(409, "La ficha ya está confirmada y los trámites están en curso: "
+                                 "solo se pueden completar los datos que faltan.")
 
 
 # Un candado por proyecto: dos clics seguidos no se pisan al leer, cambiar y guardar el mismo archivo.
@@ -62,6 +68,9 @@ def detalle(p: cartera.Proyecto) -> dict:
     orq = p.orquestador()
     aviso = ("Este proyecto perdió el historial de sus trámites. Reinicia el proyecto para volver a empezar."
              if orq and not orq.existe() else None)
+    vista = motor.vista(ficha, orq)
+    if observaciones.completar(vista, p.observaciones):  # observados sin puntos, de antes de los puntos
+        cartera.guardar(p)
     ok, motivo = ficha.puede_confirmarse()
     if ok and not ficha.confirmada and motor.indecisos(ficha):
         ok, motivo = False, "Falta decidir si aplica: " + ", ".join(motor.indecisos(ficha))
@@ -88,7 +97,8 @@ def detalle(p: cartera.Proyecto) -> dict:
             "conflictos": ficha.conflictos(), "mensajes": p.mensajes, "llm": llm_configurado(),
             "predio": predio.contraste(ficha, p.predio), "croma": predio.croma_configurado(),
             "firecrawl": enlaces.firecrawl_configurado(),
-            "aviso": aviso, "resumen": cartera.resumen(p), "grafo": motor.vista(ficha, orq)}
+            "aviso": aviso, "resumen": cartera.resumen(p), "grafo": observaciones.anotar(vista, p.observaciones, ficha),
+            "documentos": [documentos.publico(p.id, d) for d in p.documentos]}
 
 
 # ---------------------------------------------------------------- cartera
@@ -206,15 +216,9 @@ def pdf(id: str, archivo: UploadFile = File(...)):
     nombre = archivo.filename or "documento.pdf"
     if not (nombre.lower().endswith(".pdf") or archivo.content_type == "application/pdf"):
         raise HTTPException(400, "Solo se leen archivos PDF.")
-    archivo.file.seek(0, 2)
-    if archivo.file.tell() > MAX_PDF:
-        raise HTTPException(400, "El PDF pesa más de 20 MB.")
-    archivo.file.seek(0)
+    contenido, fragmentos = _leer_subida(archivo, nombre)
     ficha = p.f
-    try:
-        fragmentos = leer_pdf(archivo.file, nombre)
-    except Exception:
-        raise HTTPException(400, f"No pude leer {nombre}: no parece un PDF válido.")
+    p.documentos.append(documentos.nuevo(nombre, documentos.guardar(cartera.CARPETA / p.id, contenido), "fuente"))
     if fragmentos:
         respuesta = responder(ficha, fragmentos, f"Subí el documento {nombre}. Revísalo.", p.mensajes)
     else:
@@ -222,6 +226,52 @@ def pdf(id: str, archivo: UploadFile = File(...)):
                      "texto": f"{nombre} no tiene texto legible (¿es un escaneo?). Cuéntame los datos por aquí."}
     p.ficha = ficha.a_dict()
     p.mensajes += [{"rol": "user", "texto": f"📄 Subí {nombre}"}, respuesta]
+    return detalle(cartera.guardar(p))
+
+
+def _leer_subida(archivo: UploadFile, nombre: str) -> tuple[bytes, list[Fragmento]]:
+    """Bytes y páginas con texto de un PDF subido; 400 si pesa demasiado o no es un PDF."""
+    contenido = archivo.file.read(MAX_PDF + 1)
+    if len(contenido) > MAX_PDF:
+        raise HTTPException(400, "El PDF pesa más de 20 MB.")
+    try:
+        return contenido, leer_pdf(io.BytesIO(contenido), nombre)
+    except Exception:
+        raise HTTPException(400, f"No pude leer {nombre}: no parece un PDF válido.")
+
+
+@app.get("/api/proyectos/{id}/documentos/{doc}")
+def ver_documento(id: str, doc: str):
+    """El PDF, para verlo en el navegador (se abre en la página con #page=N)."""
+    d = next((x for x in _proyecto(id).documentos if x["id"] == doc), None)
+    if d is None:
+        raise HTTPException(404, "Ese documento no existe en el proyecto.")
+    try:
+        ruta = documentos.ruta(d, cartera.CARPETA / id)
+    except ValueError as error:
+        raise HTTPException(404, str(error))
+    return FileResponse(ruta, media_type="application/pdf", filename=d["nombre"], content_disposition_type="inline")
+
+
+@app.post("/api/proyectos/{id}/nodos/{nodo}/documentos")
+@exclusivo
+def subir_documento(id: str, nodo: str, tipo: str = Form("resolucion"), nota: str | None = Form(None),
+                    archivo: UploadFile = File(...)):
+    """Un PDF que llegó del organismo (resolución, observación) o un antecedente del trámite.
+
+    Solo se guarda y se muestra en el nodo: no cambia el estado del trámite ni la ficha.
+    """
+    p = _proyecto(id)
+    if nodo not in {n.id for n in plantilla().nodos}:
+        raise HTTPException(404, f"No existe el trámite {nodo}")
+    if tipo not in documentos.TIPOS - {"fuente"}:
+        raise HTTPException(400, "tipo debe ser resolucion, observacion o antecedente")
+    nombre = archivo.filename or "documento.pdf"
+    if not (nombre.lower().endswith(".pdf") or archivo.content_type == "application/pdf"):
+        raise HTTPException(400, "Solo se aceptan archivos PDF.")
+    contenido, _ = _leer_subida(archivo, nombre)
+    p.documentos.append(documentos.nuevo(nombre, documentos.guardar(cartera.CARPETA / p.id, contenido), tipo, nodo,
+                                         nota=(nota or "").strip() or None))
     return detalle(cartera.guardar(p))
 
 
@@ -234,15 +284,19 @@ class Edicion(BaseModel):
 @exclusivo
 def editar(id: str, e: Edicion):
     p = _proyecto(id)
-    _editable(p)
     if e.clave not in CAMPOS:
         raise HTTPException(400, f"Campo desconocido: {e.clave}")
+    _editable(p, e.clave)
     try:
         convertir(e.clave, e.valor)
     except ValueError:
         raise HTTPException(400, f"«{e.valor}» no es válido para {CAMPOS[e.clave].etiqueta}")
     ficha = p.f
+    antes = (motor.aplicables(ficha), motor.indecisos(ficha))
     ficha.registrar(e.clave, e.valor, FUENTE_ARQUITECTO)
+    if p.hilo and (motor.aplicables(ficha), motor.indecisos(ficha)) != antes:
+        raise HTTPException(409, f"{CAMPOS[e.clave].etiqueta} cambia qué trámites aplican, y el grafo ya es oficial: "
+                                 "para eso hay que reiniciar el proyecto.")
     p.ficha = ficha.a_dict()
     return detalle(cartera.guardar(p))
 
@@ -329,10 +383,19 @@ def usar_predio(id: str, u: Uso):
 
 
 # ---------------------------------------------------------------- trámites
+class PuntoNuevo(BaseModel):
+    texto: str
+    afecta: list[str] = []
+    que_hacer: str | None = None
+    ejemplo: bool = False  # viene de los ejemplos típicos del trámite
+
+
 class Evento(BaseModel):
     tipo: str  # "envio" (el encargado aprueba la propuesta) o "resolucion" (responde el organismo)
     resultado: str | None = None  # "aprobado" u "observado"
     nota: str | None = None
+    puntos: list[PuntoNuevo] = []  # qué pide cambiar el organismo, si observa
+    documento: str | None = None  # id del PDF de la observación ya subido al nodo
 
 
 @app.post("/api/proyectos/{id}/nodos/{nodo}")
@@ -348,10 +411,55 @@ def evento(id: str, nodo: str, ev: Evento):
         raise HTTPException(400, "tipo debe ser envio o resolucion")
     if ev.tipo == "resolucion" and ev.resultado not in ("aprobado", "observado"):
         raise HTTPException(400, "resultado debe ser aprobado u observado")
+    nueva = None
+    if ev.tipo == "resolucion" and ev.resultado == "observado":
+        textos = [x for x in ev.puntos if x.texto.strip()] or (
+            [PuntoNuevo(texto=ev.nota)] if (ev.nota or "").strip() else [])
+        if not textos:
+            raise HTTPException(400, "Indica qué observó el organismo: al menos un punto o el PDF de la observación.")
+        nueva = observaciones.nueva(
+            nodo, [observaciones.punto(x.texto, x.afecta, x.que_hacer, numero=str(i)) for i, x in enumerate(textos, 1)],
+            "ejemplo" if all(x.ejemplo for x in textos) else "manual", documento=ev.documento or _pdf_sin_usar(p, nodo))
+        ev.nota = ev.nota or "; ".join(x.texto for x in textos)
+    if ev.tipo == "envio":  # tras una observación, el orquestador vuelve el nodo a «en_curso»
+        faltan = observaciones.pendientes(p.observaciones, nodo)
+        if faltan:
+            raise HTTPException(409, f"Faltan {faltan} punto(s) de la observación por resolver antes de volver a enviar.")
+        vacios = carpeta.faltantes(nodo, p.f)
+        if vacios:
+            raise HTTPException(409, f"Falta en la solicitud: {', '.join(vacios)}. Complétalo en la ficha antes de enviar.")
     try:
         o.responder(nodo, ev.tipo, **({"resultado": ev.resultado, "nota": ev.nota} if ev.tipo == "resolucion" else {}))
     except ValueError as error:
         raise HTTPException(409, str(error))
+    if nueva:
+        p.observaciones.append(nueva)
+    return detalle(cartera.guardar(p))
+
+
+def _pdf_sin_usar(p: cartera.Proyecto, nodo: str) -> str | None:
+    """El último PDF de observación subido al nodo que todavía no está ligado a una observación."""
+    usados = {o["documento"] for o in p.observaciones}
+    return next((d["id"] for d in reversed(p.documentos)
+                 if d["nodo"] == nodo and d["tipo"] == "observacion" and d["id"] not in usados), None)
+
+
+class RespuestaPunto(BaseModel):
+    respuesta: str | None = None
+    resuelto: bool = False
+
+
+@app.post("/api/proyectos/{id}/observaciones/{obs}/puntos/{punto}")
+@exclusivo
+def responder_punto(id: str, obs: str, punto: str, r: RespuestaPunto):
+    """La respuesta del titular a un punto de la observación. No toca la ficha ni el trámite."""
+    p = _proyecto(id)
+    try:
+        observaciones.responder(p.observaciones, obs, punto, r.respuesta, r.resuelto)
+    except KeyError as error:
+        raise HTTPException(404, str(error.args[0]))
+    except ValueError as error:
+        raise HTTPException(400, str(error))
     return detalle(cartera.guardar(p))
 
 
