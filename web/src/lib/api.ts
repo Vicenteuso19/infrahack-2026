@@ -90,6 +90,7 @@ export type Mensaje = {
   conflictos?: string[];
   completa?: boolean;
   meta?: { extraccion: string; redaccion: string };
+  lecturas?: string[]; // qué documentos de links se leyeron y cómo
 };
 
 export type Detalle = {
@@ -97,7 +98,7 @@ export type Detalle = {
   puede_confirmarse: { ok: boolean; motivo: string };
   ficha: Campo[]; conflictos: string[];
   mensajes: Mensaje[];
-  llm: boolean; resumen: Resumen;
+  llm: boolean; firecrawl: boolean; resumen: Resumen;
   predio: Predio | null; croma: boolean;
   grafo: { nodos: NodoGrafo[]; aristas: AristaGrafo[]; bitacora: string[] };
 };
