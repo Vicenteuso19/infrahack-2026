@@ -29,6 +29,7 @@ class Proyecto:
     mensajes: list = field(default_factory=list)
     hilo: str | None = None  # thread de LangGraph, existe desde la confirmación
     aplicables: list = field(default_factory=list)
+    predio: dict | None = None  # última consulta del predio en el SII (Croma), como evidencia
     actualizado: str = ""
 
     @property
@@ -123,7 +124,8 @@ _SEMILLAS = [
      "doc": "SEA · RCA Tangata Manu 2025", "datos": [
         ("direccion", "Claudio Arrau 6810", "p. 1"), ("comuna", "Pudahuel", "p. 1"), ("uso", "residencial", "p. 1"),
         ("pisos", 12, "p. 24"), ("viviendas", 352, "p. 24"), ("estacionamientos", 197, "p. 24"),
-        ("superficie_construida_m2", 26113.10, "p. 3"), ("superficie_terreno_m2", 10067.00, "p. 3 (neto)")],
+        ("superficie_construida_m2", 26113.10, "p. 3"), ("superficie_terreno_m2", 10067.00, "p. 3 (neto)"),
+        ("rol_sii", "1-1", "p. 3")],
      "terreno": {"zona_tipica": False, "intersecta_cauce": False}, "abre_vias": False, "confirmar": True,
      "hitos": [("cip", "aprobado", "simulado para la demo"),
                ("sea", "aprobado", "RCA 202513001232 del 17-06-2025 (real, SEA)"),
