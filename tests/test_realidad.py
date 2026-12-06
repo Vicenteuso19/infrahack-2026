@@ -147,3 +147,88 @@ def test_las_reglas_completan_lo_que_el_llm_no_devolvio(monkeypatch):
     valores = {e.campo: e.valor for e in datos}
     assert valores["viviendas"] == 320  # lo del modelo manda: las reglas no lo pisan
     assert valores["rol_sii"] == "1234-56" and metodo == "llm + reglas"
+
+
+DESCRIPCION_SIN_ROL = ("Edificio residencial de 18 pisos con 320 departamentos y 140 estacionamientos en Avenida "
+                       "Brasil 1450, comuna de Santiago. Superficie construida de 21.800 m2, terreno de 2.350 m2. "
+                       "El predio no está en zona típica, no abre vías y no hay cauces cerca.")
+
+
+def _preguntas(d):
+    return [q["clave"] for q in d["mensajes"][-1].get("preguntas", [])]
+
+
+def test_la_pregunta_del_rol_pide_el_dato_y_no_un_si():
+    from proyecto.ficha import CAMPOS
+    assert CAMPOS["rol_sii"].pregunta.startswith("¿Cuál") and "1234-56" in CAMPOS["rol_sii"].pregunta
+
+
+def test_responder_si_a_una_pregunta_de_texto_explica_como_escribir_el_dato(api):
+    pid = nuevo(api)
+    d = mensaje(api, pid, DESCRIPCION_SIN_ROL)
+    assert "rol_sii" in _preguntas(d)
+    d = mensaje(api, pid, "si")
+    assert "1234-56" in d["mensajes"][-1]["texto"]  # cómo escribirlo, no la misma pregunta
+    assert "rol_sii" not in _preguntas(d)
+    d = mensaje(api, pid, "Rol SII: 2345-18")
+    assert next(c for c in d["ficha"] if c["clave"] == "rol_sii")["valor"] == "2345-18"
+
+
+def test_no_lo_tengo_deja_de_preguntar_el_dato(api):
+    pid = nuevo(api)
+    mensaje(api, pid, DESCRIPCION_SIN_ROL)
+    d = mensaje(api, pid, "no lo tengo")
+    assert "rol_sii" not in _preguntas(d) and "pendiente" in d["mensajes"][-1]["texto"]
+    d = mensaje(api, pid, "Tiene 150 estacionamientos")
+    assert "rol_sii" not in _preguntas(d)  # sigue sin preguntarlo
+    assert next(c for c in d["ficha"] if c["clave"] == "rol_sii")["valor"] is None  # pero sigue faltando
+
+
+def test_boton_aun_no_lo_tengo(api):
+    pid = nuevo(api)
+    mensaje(api, pid, DESCRIPCION_SIN_ROL)
+    r = api.post(f"/api/proyectos/{pid}/posponer", json={"clave": "rol_sii"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["mensajes"][-2]["texto"] == "Aún no lo tengo" and "rol_sii" not in _preguntas(d)
+    assert api.post(f"/api/proyectos/{pid}/posponer", json={"clave": "nada"}).status_code == 400
+
+
+@pytest.mark.parametrize("texto,esperado", [
+    ("deptos", "residencial"), ("Vivienda", "residencial"), ("coproperty/deptos", "residencial"),
+    ("Habitacional", "residencial"), ("residencial+oficinas", "mixto"), ("deptos + oficinas", "mixto"),
+    ("mixto (residencial + local)", "mixto"), ("Uso mixto", "mixto"), ("of.", "oficinas"),
+    ("oficina block", "oficinas"), ("Destino: Oficinas", "oficinas"), ("locales comerciales", "comercial"),
+    ("estadio de fútbol", "estadio de fútbol"),
+])
+def test_destino_en_categorias(texto, esperado):
+    # «deptos» no puede disparar el aviso de plantilla no residencial
+    assert convertir("uso", texto) == esperado
+
+
+@pytest.mark.parametrize("texto,esperado", [
+    ("no lo tengo", "no"), ("Ni idea; lo busco después", "no"), ("¿para qué necesitas eso?", "no"),
+    ("Ya te lo dije", "no"), ("NO SE", "no"), ("No", "no"), ("no tengo eso a mano", "no"),
+    ("si", "si"), ("SI LO TENGO", "si"), ("ok", "si"), ("sí, es el 12-3", None), ("Tiene 150 estacionamientos", None),
+])
+def test_intencion_de_respuestas_reales(texto, esperado):
+    from proyecto.titular import _intencion
+    assert _intencion(texto) == esperado
+
+
+@pytest.mark.parametrize("clave,texto,valor", [
+    ("rol_sii", "ES 3321-7", "3321-7"), ("rol_sii", "el 1234 guion 56 creo", "1234-56"),
+    ("flujo_hora_punta_veh", "unos 120 autos en la punta", "120"), ("rol_sii", "no sé", None),
+])
+def test_respuesta_en_contexto_de_la_pregunta(clave, texto, valor):
+    from proyecto.titular import _respuesta_en_contexto
+    e = _respuesta_en_contexto(clave, texto)
+    assert (e.valor if e else None) == valor
+
+
+def test_nunca_mas_de_dos_veces_la_misma_pregunta(api):
+    pid = nuevo(api)
+    d = mensaje(api, pid, DESCRIPCION_SIN_ROL)
+    for texto in ("mmm", "eh"):  # respuestas que no dicen nada
+        d = mensaje(api, pid, texto)
+    assert "rol_sii" not in _preguntas(d)
