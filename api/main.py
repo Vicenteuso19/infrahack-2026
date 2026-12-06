@@ -624,9 +624,15 @@ def editar(id: str, e: Edicion):
     ficha.registrar(e.clave, e.valor, FUENTE_ARQUITECTO)
     if p.hilo:
         ficha.confirmada = confirmada  # completar un dato vacío no deshace la confirmación
-    if p.hilo and (motor.aplicables(ficha), motor.indecisos(ficha)) != antes:
-        raise HTTPException(409, f"{CAMPOS[e.clave].etiqueta} cambia qué trámites aplican, y el grafo ya es oficial: "
-                                 "para eso hay que reiniciar el proyecto.")
+    # Con el grafo oficial, completar el dato que faltaba puede descartar un trámite indeciso (no toca
+    # nada en curso); sumar un trámite nuevo al flujo ya confirmado todavía no se puede.
+    if p.hilo:
+        sumados = set(motor.aplicables(ficha)) - set(antes[0])
+        quitados = set(antes[0]) - set(motor.aplicables(ficha))
+        if sumados or quitados:
+            nombres = ", ".join(plantilla().nodo(i).nombre for i in sorted(sumados or quitados))
+            raise HTTPException(409, f"Con ese valor de {CAMPOS[e.clave].etiqueta} {'aplica' if sumados else 'deja de aplicar'} "
+                                     f"{nombres}, y el grafo ya es oficial: para sumarlo hay que reiniciar el proyecto.")
     p.ficha = ficha.a_dict()
     _actualizar_contexto(p)
     return detalle(cartera.guardar(p))

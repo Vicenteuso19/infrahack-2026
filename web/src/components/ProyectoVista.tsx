@@ -33,6 +33,21 @@ export default function ProyectoVista() {
     localStorage.setItem("lateral", visible ? "visible" : "oculto");
   };
   const abrirEn = (p: "chat" | "ficha") => { setPestana(p); setLateral(true); };
+  /** Lleva a la ficha (abre el lateral si está oculto) y, si se indica, al dato por clave o etiqueta, resaltado. */
+  const irAFicha = (dato?: unknown) => {
+    setSeleccion(null);
+    abrirEn("ficha");
+    if (typeof dato !== "string" || !dato) return; // los botones que pasan el evento solo abren la ficha
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const el = [...document.querySelectorAll<HTMLElement>("[data-clave]")]
+        .find((x) => x.dataset.clave === dato || x.dataset.etiqueta === dato);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("guia-foco");
+      setTimeout(() => el.classList.remove("guia-foco"), 4000);
+      el.querySelector<HTMLButtonElement>("button:not(:disabled)")?.click(); // abre la edición del dato
+    }));
+  };
   const [trabajos, setTrabajos] = useState<TrabajoAgente[]>([]);
   const [actividadError, setActividadError] = useState(false);
   const revisionActividad = useRef("");
@@ -180,7 +195,7 @@ export default function ProyectoVista() {
               className="px-3 text-slate-400 hover:text-slate-900"><PanelLeftClose size={16} /></button>
           </div>
           {pestana === "chat" ? (
-            <Chat d={d} ocupado={ocupado} hacer={hacer} onSeleccion={setSeleccion} onFicha={() => setPestana("ficha")}
+            <Chat d={d} ocupado={ocupado} hacer={hacer} onSeleccion={setSeleccion} onFicha={() => abrirEn("ficha")}
               foco={enChat ? destino : null} />
           ) : (
             <Ficha d={d} ocupado={ocupado} hacer={hacer} foco={destino === "conflicto"}
@@ -215,9 +230,12 @@ export default function ProyectoVista() {
               title={d.confirmada ? "Haz clic en un trámite para ver su agente y su carpeta" : "Borrador: el grafo cambia mientras completas la ficha"}>
               <Leyenda compacta />
             </div>
-            <div className="pointer-events-auto flex min-w-0 flex-1 justify-end">
+            <div className={`pointer-events-auto flex min-w-0 flex-1 justify-end ${nodo ? "pr-[440px]" : ""}`}>
               <SiguientePaso accion={accion} enPantalla={enPantalla} onIr={ir} ocupado={ocupado}
-                trabajo={trabajos.find((t) => t.estado === "trabajando") ?? null} />
+                trabajo={(() => {
+                  const t = trabajos.find((x) => x.estado === "trabajando");
+                  return t ? { ...t, tramite: d.grafo.nodos.find((n) => n.id === t.nodo)?.nombre } : null;
+                })()} />
             </div>
           </div>
           <Grafo nodos={nodos} aristas={d.grafo.aristas} seleccion={seleccion} onSeleccion={setSeleccion}
@@ -249,7 +267,7 @@ export default function ProyectoVista() {
             conflictos={d.conflictos}
             onCerrar={() => setSeleccion(null)}
             onSeleccion={setSeleccion}
-            onFicha={() => { setSeleccion(null); setPestana("ficha"); }}
+            onFicha={irAFicha}
           />
         )}
         {nodo && nodo.tipo !== "entrada" && (
@@ -260,7 +278,7 @@ export default function ProyectoVista() {
             proyecto={d.nombre}
             confirmada={d.confirmada}
             ocupado={ocupado}
-            onFicha={() => { setSeleccion(null); setPestana("ficha"); }}
+            onFicha={irAFicha}
             onCerrar={() => setSeleccion(null)}
             onEvento={(ev) => hacer(() => api.evento(d.id, nodo.id, ev))}
             onInvestigar={() => hacer(() => api.investigar(d.id, nodo.id))}

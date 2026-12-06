@@ -37,7 +37,8 @@ function Fila({ c, d, ocupado, hacer, foco = false }: { c: Campo; d: Detalle; oc
   const [valor, setValor] = useState(c.valor ?? "");
   const conflicto = c.alternativas.length > 0;
   // con la ficha confirmada solo se completan los datos que faltan y no deciden qué trámites aplican
-  const vacio = c.valor == null && c.grupo !== "terreno";
+  // (un dato de terreno vacío también: decide un trámite que quedó sin decidir; la API rechaza si suma uno nuevo)
+  const vacio = c.valor == null;
 
   const guardar = () => {
     setEditando(false);
@@ -45,7 +46,7 @@ function Fila({ c, d, ocupado, hacer, foco = false }: { c: Campo; d: Detalle; oc
   };
 
   return (
-    <div data-guia={conflicto ? "conflicto" : undefined} className={`px-3 py-2 ${conflicto ? "bg-amber-50" : ""} ${conflicto && foco ? "guia-foco" : ""}`}>
+    <div data-guia={conflicto ? "conflicto" : undefined} data-clave={c.clave} data-etiqueta={c.etiqueta} className={`px-3 py-2 ${conflicto ? "bg-amber-50" : ""} ${conflicto && foco ? "guia-foco" : ""}`}>
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs text-slate-500">
           {c.etiqueta}{c.unidad ? ` (${c.unidad})` : ""}

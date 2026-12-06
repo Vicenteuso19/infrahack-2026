@@ -58,14 +58,15 @@ const nombreAgente = (agente: string) =>
 /** El agente titular habla: qué está haciendo ahora o qué necesita de ti, con un botón al lugar donde se hace. */
 export function SiguientePaso({ accion, enPantalla, onIr, trabajo, ocupado = false }: {
   accion: Accion; enPantalla: boolean; onIr: () => void;
-  trabajo?: { agente: string; tarea: string } | null; // un agente trabajando ahora
+  trabajo?: { agente: string; tarea: string; tramite?: string } | null; // un agente trabajando ahora
   ocupado?: boolean; // el titular está procesando lo último que hiciste
 }) {
   const activo = !!trabajo || ocupado;
   const t = activo ? TONO.accion : TONO[accion.tono];
   const quien = trabajo ? nombreAgente(trabajo.agente) : "Agente titular";
-  const titulo = trabajo ? trabajo.tarea : ocupado ? "Estoy trabajando en lo que me diste…" : accion.titulo;
-  const detalle = trabajo ? "Puedes seguir trabajando; te aviso cuando termine." : ocupado
+  // El título es corto y fijo; la tarea del agente (texto libre y largo) va en el detalle, en dos líneas.
+  const titulo = trabajo ? (trabajo.tramite ? `Trabajando en ${trabajo.tramite}` : "Trabajando") : ocupado ? "Procesando lo que me diste" : accion.titulo;
+  const detalle = trabajo ? trabajo.tarea : ocupado
     ? "Actualizo la ficha y recalculo qué trámites aplican." : accion.detalle;
   return (
     <div key={activo ? "activo" : accion.titulo} role="status" aria-live="polite"
@@ -80,7 +81,7 @@ export function SiguientePaso({ accion, enPantalla, onIr, trabajo, ocupado = fal
           {activo && <span className="actividad-puntos flex items-center gap-0.5 text-blue-500"><i /><i /><i /></span>}
         </div>
         <div className="truncate text-sm font-semibold leading-tight text-slate-900" title={titulo}>{titulo}</div>
-        {detalle && <div className="truncate text-xs text-slate-500" title={detalle}>{detalle}</div>}
+        {detalle && <div className="line-clamp-2 text-xs leading-snug text-slate-500" title={detalle}>{detalle}</div>}
       </div>
       {!activo && accion.boton && (
         enPantalla ? (

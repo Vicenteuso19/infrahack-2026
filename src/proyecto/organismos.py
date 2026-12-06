@@ -236,6 +236,20 @@ def plan(ficha: Ficha) -> list[Consulta]:
     return consultas
 
 
+# Datos de la ficha que decide cada regla: si falta alguno, el trámite queda en «falta un dato».
+_DECIDEN = {
+    "cmn": ["zona_tipica"], "dga_cauce": ["intersecta_cauce"], "serviu": ["abre_vias"],
+    "imiv": ["viviendas"],  # el flujo se deduce de las viviendas
+    "sea": ["viviendas", "superficie_terreno_m2", "zona_saturada"],
+}
+
+
+def faltan_para_decidir(regla: str, ficha: Ficha) -> list[dict]:
+    """Los datos vacíos que impiden decidir si el trámite aplica, para llevar al usuario a completarlos."""
+    return [{"clave": k, "etiqueta": CAMPOS[k].etiqueta}
+            for k in _DECIDEN.get(regla, []) if ficha.valor(k) is None and k in CAMPOS]
+
+
 def etiqueta_decision(regla: str, ficha: Ficha, aplica: bool | None) -> str:
     """Etiqueta corta de la decisión que activa o descarta un trámite, para dibujarla en el grafo."""
     def si(clave: str) -> str:

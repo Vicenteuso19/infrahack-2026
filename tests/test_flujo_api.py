@@ -262,3 +262,37 @@ def test_no_se_envia_con_campos_faltantes_y_se_completan_con_la_ficha_confirmada
     assert api.patch(f"/api/proyectos/{pid}/ficha", json={"clave": "viviendas", "valor": "999"}).status_code == 409
     assert evento(api, pid, "cip", "envio").status_code == 200
 
+
+
+# ------------------------------------------------------------------ completar lo que falta para decidir
+def _confirmada_sin_zona_tipica(api) -> str:
+    """Confirmado sin decidir la zona típica, como los proyectos de ejemplo (confirmar sin exigir_decisiones)."""
+    from proyecto import cartera
+    pid = confirmada(api)
+    p = cartera.obtener(pid)
+    ficha = p.f
+    ficha.datos.pop("zona_tipica")
+    p.ficha = ficha.a_dict()
+    cartera.guardar(p)
+    return pid
+
+
+def test_tramite_sin_decidir_dice_que_dato_falta(api):
+    pid = _confirmada_sin_zona_tipica(api)
+    cmn = tramites(api.get(f"/api/proyectos/{pid}").json())["cmn"]
+    assert cmn["estado"] == "falta_dato"
+    assert cmn["falta_para_decidir"] == [{"clave": "zona_tipica", "etiqueta": "En zona típica o monumento"}]
+
+
+def test_completar_el_dato_que_descarta_el_tramite_se_puede(api):
+    pid = _confirmada_sin_zona_tipica(api)
+    r = api.patch(f"/api/proyectos/{pid}/ficha", json={"clave": "zona_tipica", "valor": "no"})
+    assert r.status_code == 200, r.text
+    assert r.json()["confirmada"] and tramites(r.json())["cmn"]["estado"] == "descartado"
+
+
+def test_completar_el_dato_que_suma_un_tramite_explica_por_que_no(api):
+    pid = _confirmada_sin_zona_tipica(api)
+    r = api.patch(f"/api/proyectos/{pid}/ficha", json={"clave": "zona_tipica", "valor": "sí"})
+    assert r.status_code == 409
+    assert "aplica" in r.json()["detail"] and "reiniciar" in r.json()["detail"]

@@ -69,6 +69,7 @@ export type NodoGrafo = {
   agente: string | null; canal: string | null; plazo: string | null; plazo_dias: number | null;
   catalogo: string | null; columna: number; carril: number;
   estado: Estado; aplica: boolean | null; motivo: string; decision: string | null;
+  falta_para_decidir?: { clave: string; etiqueta: string }[]; // datos vacíos que impiden decidir si aplica
   bloqueado_por: string[]; observaciones: string[]; propuesta: Propuesta | null; carpeta: Carpeta | null;
   observacion?: Observacion | null; ejemplos_observacion?: PuntoNuevo[];
   investigacion?: InformeAgente | null;

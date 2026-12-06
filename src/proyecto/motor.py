@@ -24,7 +24,7 @@ from langgraph.types import Command, Send, interrupt
 
 from .ficha import CAMPOS, Ficha
 from . import carpeta
-from .organismos import consulta, etiqueta_decision
+from .organismos import consulta, etiqueta_decision, faltan_para_decidir
 from .plantilla import BLOQUEAN, Nodo, Plantilla, cargar, catalogo
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -257,6 +257,7 @@ def vista(ficha: Ficha, orq: Orquestador | None, plantilla: Plantilla | None = N
             "aplica": True if n.tipo == "entrada" else aplica[n.id][0],
             "motivo": "Dato de entrada" if n.tipo == "entrada" else aplica[n.id][1],
             "decision": None if n.tipo == "entrada" else etiqueta_decision(n.regla, ficha, aplica[n.id][0]),
+            "falta_para_decidir": faltan_para_decidir(n.regla, ficha) if e == "falta_dato" and n.tipo == "tramite" else [],
             "bloqueado_por": bloqueado,
             "observaciones": observaciones.get(n.id, []),
             "propuesta": prop,

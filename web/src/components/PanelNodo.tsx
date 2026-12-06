@@ -19,7 +19,7 @@ type Subir = (archivo: File, tipo: TipoDocumento, nota?: string) => Promise<bool
 
 export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, documentos, onCerrar, onEvento, onFicha, onSubir, onPunto, onInvestigar }: {
   nodo: NodoGrafo; nodos: NodoGrafo[]; proyecto: string; confirmada: boolean; ocupado: boolean; documentos: DocumentoPdf[];
-  onCerrar: () => void; onEvento: (ev: Evento) => Promise<boolean>; onFicha: () => void; onSubir: Subir;
+  onCerrar: () => void; onEvento: (ev: Evento) => Promise<boolean>; onFicha: (dato?: string) => void; onSubir: Subir;
   onPunto: (obs: string, punto: string, respuesta: string, resuelto: boolean) => Promise<boolean>;
   onInvestigar: () => Promise<boolean>;
 }) {
@@ -161,7 +161,7 @@ export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, 
           </button>
           <p className="mt-1.5 text-center text-[11px] text-slate-500">
             {vacios.length > 0 ? <>Falta en la solicitud: {vacios.join(", ")}.{" "}
-                <button onClick={onFicha} className="font-medium text-blue-700 hover:underline">Complétalo en la ficha</button></>
+                <button onClick={() => onFicha(vacios[0])} className="font-medium text-blue-700 hover:underline">Complétalo en la ficha</button></>
               : faltan > 0 ? `Resuelve ${faltan === 1 ? "el punto pendiente" : `los ${faltan} puntos pendientes`} de la observación para volver a enviar.`
               : obs && nodo.estado === "observado" ? "Va con la Respuesta a observaciones de la carpeta. La ingresas tú."
               : `Luego la ingresas tú en ${nodo.canal ?? nodo.organismo}. Ningún agente envía nada solo.`}
@@ -321,26 +321,30 @@ function Miniatura({ a, borrador, onClick }: { a: Archivo; borrador: boolean; on
 
 // Lo primero que se lee al abrir un trámite: qué hacer ahora, dicho en una frase.
 function QueHacer({ nodo, confirmada, faltan, vacios, nombre, onFicha }: {
-  nodo: NodoGrafo; confirmada: boolean; faltan: number; vacios: string[]; nombre: (id: string) => string; onFicha: () => void;
+  nodo: NodoGrafo; confirmada: boolean; faltan: number; vacios: string[]; nombre: (id: string) => string; onFicha: (dato?: string) => void;
 }) {
   const c = nodo.carpeta;
   const donde = nodo.canal ?? nodo.organismo;
   let titulo: string;
   let tono = "border-slate-200 bg-slate-50 text-slate-800";
   let accionFicha = false;
+  let dato: string | undefined; // el campo de la ficha al que lleva el botón
   if (!confirmada) titulo = "Se activa cuando confirmes la ficha.";
   else if (nodo.estado === "observado") {
     titulo = faltan > 0 ? `Responde ${faltan === 1 ? "el punto pendiente" : `los ${faltan} puntos pendientes`} y vuelve a enviar.` : "Todo respondido: vuelve a enviar la carpeta.";
     tono = "border-red-200 bg-red-50 text-red-900";
   } else if (nodo.estado === "en_curso") {
-    if (vacios.length) { titulo = `Falta en la solicitud: ${vacios.join(", ")}.`; accionFicha = true; }
+    if (vacios.length) { titulo = `Falta en la solicitud: ${vacios.join(", ")}.`; accionFicha = true; dato = vacios[0]; }
     else titulo = `Revisa la carpeta y apruébala. Después la ingresas tú en ${donde}.`;
     tono = "border-blue-200 bg-blue-50 text-blue-950";
   } else if (nodo.estado === "esperando") {
     titulo = `Está en ${nodo.organismo}. Si no la has ingresado, hazlo en ${donde}; te aviso cuando respondan.`;
     tono = "border-amber-200 bg-amber-50 text-amber-950";
   } else if (nodo.estado === "falta_dato") {
-    titulo = "Falta un dato para saber si este trámite aplica."; accionFicha = true;
+    const decide = nodo.falta_para_decidir ?? [];
+    titulo = decide.length ? `Falta ${decide.map((f) => `«${f.etiqueta}»`).join(" y ")} para saber si este trámite aplica.`
+      : "Falta un dato para saber si este trámite aplica.";
+    accionFicha = true; dato = decide[0]?.clave;
     tono = "border-amber-200 bg-amber-50 text-amber-950";
   } else if (nodo.estado === "pendiente") {
     titulo = nodo.bloqueado_por.length ? `Espera a: ${nodo.bloqueado_por.map(nombre).join(", ")}.` : "Se activa cuando termine el paso anterior.";
@@ -352,7 +356,7 @@ function QueHacer({ nodo, confirmada, faltan, vacios, nombre, onFicha }: {
     <div className={`rounded-xl border p-3 ${tono}`}>
       <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">Qué hacer ahora</div>
       <p className="mt-0.5 font-medium leading-snug">{titulo}</p>
-      {accionFicha && <button onClick={onFicha} className="mt-1 text-xs font-medium text-blue-700 hover:underline">Completar en la ficha →</button>}
+      {accionFicha && <button onClick={() => onFicha(dato)} className="mt-1 text-xs font-medium text-blue-700 hover:underline">Completar en la ficha →</button>}
       {c?.resumen && (
         <p className="mt-2 flex gap-1.5 border-t border-current/10 pt-2 text-xs opacity-80">
           <Bot size={14} className="mt-px shrink-0" />
