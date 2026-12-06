@@ -28,3 +28,17 @@ body {
 
 @keyframes pulso { 0%,100% { box-shadow: 0 0 0 0 rgba(37,99,235,.35); } 50% { box-shadow: 0 0 0 6px rgba(37,99,235,0); } }
 .pulso { animation: pulso 2s infinite; }
+
+/* grafo que se construye con cada decisión */
+@keyframes aparecer { from { opacity: 0; transform: scale(.85) translateX(-12px); } to { opacity: 1; transform: none; } }
+.aparecer { animation: aparecer .55s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes desvanecer { to { opacity: 0; transform: scale(.9); filter: grayscale(1); } }
+.desvanecer { animation: desvanecer .9s ease-in forwards; }
+@keyframes trazar { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.trazar { stroke-dasharray: 1; stroke-dashoffset: 1; animation: trazar .8s ease-out both; }
+@keyframes fluir { to { stroke-dashoffset: -18; } }
+.fluir { stroke-dasharray: 6 3; animation: fluir .9s linear infinite; }
+@keyframes rombo { from { opacity: 0; transform: translateY(4px) scale(.8); } to { opacity: 1; transform: none; } }
+.rombo { animation: rombo .4s ease-out both; }
+@keyframes ola { 0% { box-shadow: 0 0 0 0 rgba(22,163,74,.55); } 100% { box-shadow: 0 0 0 14px rgba(22,163,74,0); } }
+.ola { animation: ola 1s ease-out both; }
