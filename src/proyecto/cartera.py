@@ -31,6 +31,7 @@ class Proyecto:
     hilo: str | None = None  # thread de LangGraph, existe desde la confirmación
     aplicables: list = field(default_factory=list)
     predio: dict | None = None  # última consulta del predio en el SII (Croma), como evidencia
+    ubicacion: dict | None = None  # punto geográfico confirmado para el visor
     documentos: list = field(default_factory=list)  # PDF subidos o recibidos (ver documentos.py)
     observaciones: list = field(default_factory=list)  # puntos que pide cada organismo (ver observaciones.py)
     actualizado: str = ""

@@ -14,11 +14,13 @@ function cargar(rel){
   const file=path.join(raiz,rel),m=new Module(file);m.filename=file;m.paths=Module._nodeModulePaths(path.dirname(file));
   const original=m.require.bind(m);
   m.require=name=>{
+    if(name.endsWith('.css'))return {};
     const local=name.startsWith('@/')?path.join(raiz,'src',name.slice(2)):name.startsWith('.')?path.resolve(path.dirname(file),name):null;
+    if(local?.endsWith('.json')&&fs.existsSync(local))return JSON.parse(fs.readFileSync(local,'utf8'));
     if(local)for(const ext of ['.ts','.tsx'])if(fs.existsSync(local+ext))return cargar(path.relative(raiz,local+ext));
     return original(name);
   };
-  m._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020}}).outputText,file);
+  m._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,file);
   cache.set(rel,m.exports);return m.exports;
 }
 const {agruparEnCuadro}=cargar('src/lib/cuadro.ts');
@@ -78,4 +80,20 @@ test('el visor se presenta antes de los datos dentro de la ficha',()=>{
   const d={id:'prueba',ficha:[],predio:null,croma:false,confirmada:false,resumen:{},documentos:[]};
   const html=renderToStaticMarkup(React.createElement(Ficha,{d,ocupado:false,hacer:()=>{},vistaTerreno:React.createElement('section',{'aria-label':'Visor del terreno'},'Mapa 3D')}));
   assert.ok(html.indexOf('Mapa 3D')<html.indexOf('Proyecto (lo declara el titular)'));
+});
+
+test('el límite comunal impide usar una referencia antigua ubicada fuera de su comuna',()=>{
+  const {ubicacionProyecto,puntoEnComuna}=cargar('src/lib/ubicaciones.ts');
+  assert.ok(ubicacionProyecto('Monjitas 690','Santiago'));
+  assert.equal(ubicacionProyecto('Mirador Azul 1284','La Florida'),null);
+  assert.equal(ubicacionProyecto('Claudio Arrau 6810','Pudahuel'),null);
+  assert.equal(puntoEnComuna('Ñuñoa',{lat:-33.4369916,lon:-70.646913}),false);
+  assert.equal(puntoEnComuna('Santiago',{lat:-33.4369916,lon:-70.646913}),true);
+});
+
+test('el editor de ubicación se puede renderizar sin cargar Leaflet ni APIs del navegador',()=>{
+  const Editor=cargar('src/components/UbicacionProyecto.tsx').default;
+  const d={id:'prueba',resumen:{direccion:null,comuna:null},ubicacion:null,confirmada:false};
+  const html=renderToStaticMarkup(React.createElement(Editor,{d,hacer:async()=>true}));
+  assert.ok(html.includes('Ubicar terreno'));
 });

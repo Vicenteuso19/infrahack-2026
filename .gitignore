@@ -12,6 +12,7 @@ data/processed/*
 outputs/
 data/proyectos/
 data/orquestador.sqlite*
+data/geocodificacion.sqlite*
 web/node_modules/
 web/.next/
 data/archivos/

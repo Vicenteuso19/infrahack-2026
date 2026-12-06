@@ -96,7 +96,7 @@ export default function ProyectoVista() {
             <Chat d={d} ocupado={ocupado} hacer={hacer} onSeleccion={setSeleccion} onFicha={() => setPestana("ficha")} />
           ) : (
             <Ficha d={d} ocupado={ocupado} hacer={hacer}
-              vistaTerreno={<VisorTerreno key={d.id} d={d} seleccion={seleccion} onSeleccion={setSeleccion}/>} />
+              vistaTerreno={<VisorTerreno key={d.id} d={d} seleccion={seleccion} onSeleccion={setSeleccion} hacer={hacer}/>} />
           )}
           <div className="border-t border-slate-200 p-3">
             {d.confirmada ? (
