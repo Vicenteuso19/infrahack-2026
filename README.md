@@ -14,7 +14,7 @@ cd infrahack-2026
 
 # 1. Entorno de Python
 python -m venv .venv
-.venv\Scriptsctivate            # Windows  (Mac/Linux: source .venv/bin/activate)
+.venv\Scripts\activate            # Windows  (Mac/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
 
 # 2. Clave del LLM: copiar .env.example a .env y completar VELUM_BASE_URL,
