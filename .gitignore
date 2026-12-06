@@ -14,3 +14,4 @@ data/proyectos/
 data/orquestador.sqlite*
 web/node_modules/
 web/.next/
+data/archivos/

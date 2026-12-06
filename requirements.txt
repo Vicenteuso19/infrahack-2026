@@ -4,8 +4,6 @@ duckdb
 scikit-learn
 openai
 python-dotenv
-fastmcp
-streamlit
 requests
 pypdf
 pydantic
