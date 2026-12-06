@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2, Lock, MessageSquare, Table2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Lock, MessageSquare, PanelLeftClose, PanelLeftOpen, Table2 } from "lucide-react";
 import { api, type Detalle, type TrabajoAgente } from "@/lib/api";
 import Chat from "./Chat";
 import Grafo, { Leyenda } from "./Grafo";
@@ -25,6 +25,14 @@ export default function ProyectoVista() {
   const [ocupado, setOcupado] = useState(false);
   const [pestana, setPestana] = useState<"chat" | "ficha">("chat");
   const [seleccion, setSeleccion] = useState<string | null>(null);
+  // Lateral con el chat y la ficha: se puede ocultar para dejar todo el ancho al grafo (se recuerda).
+  // (el detalle se pinta solo en el cliente, así que leer localStorage aquí no rompe la hidratación)
+  const [lateral, setLateralEstado] = useState(() => typeof window === "undefined" || localStorage.getItem("lateral") !== "oculto");
+  const setLateral = (visible: boolean) => {
+    setLateralEstado(visible);
+    localStorage.setItem("lateral", visible ? "visible" : "oculto");
+  };
+  const abrirEn = (p: "chat" | "ficha") => { setPestana(p); setLateral(true); };
   const [trabajos, setTrabajos] = useState<TrabajoAgente[]>([]);
   const [actividadError, setActividadError] = useState(false);
   const revisionActividad = useRef("");
@@ -107,8 +115,9 @@ export default function ProyectoVista() {
   const enPantalla = destino === "nodo" && seleccion === accion.nodo;
   const ir = () => {
     if (destino === "nodo") { if (accion.nodo) setSeleccion(accion.nodo); return; }
-    if (enChat) setPestana("chat");
-    if (destino === "conflicto") setPestana("ficha");
+    if (enChat) abrirEn("chat");
+    if (destino === "conflicto") abrirEn("ficha");
+    if (destino === "confirmar") setLateral(true);
     if (destino) irA(destino);
   };
 
@@ -140,7 +149,25 @@ export default function ProyectoVista() {
 
       <div className="relative flex min-h-0 flex-1">
         {/* ------------------------------------------------ agente titular y ficha */}
-        <aside className="flex w-[400px] shrink-0 flex-col border-r border-slate-200 bg-white">
+        {!lateral && (
+          <nav aria-label="Agente titular y ficha" className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-slate-200 bg-white py-2">
+            <button onClick={() => setLateral(true)} title="Mostrar el chat y la ficha" aria-label="Mostrar el chat y la ficha"
+              className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"><PanelLeftOpen size={17} /></button>
+            <span className="my-1 h-px w-6 bg-slate-200" />
+            <button onClick={() => abrirEn("chat")} title="Agente titular" aria-label="Abrir el chat del agente titular"
+              className="relative rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+              <MessageSquare size={17} />
+              {enChat && <span className="guia-foco absolute right-1 top-1 h-2 w-2 rounded-full bg-blue-500" />}
+            </button>
+            <button onClick={() => abrirEn("ficha")} title="Ficha" aria-label="Abrir la ficha"
+              className="relative rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+              <Table2 size={17} />
+              {d.conflictos.length > 0 && <span className="absolute -right-0.5 -top-0.5 rounded-full bg-amber-500 px-1 text-[9px] text-white">{d.conflictos.length}</span>}
+            </button>
+          </nav>
+        )}
+        {/* oculto con CSS y no desmontado: el chat conserva lo que estabas escribiendo */}
+        <aside className={`${lateral ? "flex" : "hidden"} w-[400px] shrink-0 flex-col border-r border-slate-200 bg-white`}>
           <div className="flex border-b border-slate-200 text-sm">
             <Pestana activa={pestana === "chat"} onClick={() => setPestana("chat")} icono={<MessageSquare size={15} />}>
               Agente titular
@@ -149,6 +176,8 @@ export default function ProyectoVista() {
             <Pestana activa={pestana === "ficha"} onClick={() => setPestana("ficha")} icono={<Table2 size={15} />}>
               Ficha {d.conflictos.length > 0 && <span className="ml-1 rounded-full bg-amber-500 px-1.5 text-[10px] text-white">{d.conflictos.length}</span>}
             </Pestana>
+            <button onClick={() => setLateral(false)} title="Ocultar el chat y la ficha" aria-label="Ocultar el chat y la ficha"
+              className="px-3 text-slate-400 hover:text-slate-900"><PanelLeftClose size={16} /></button>
           </div>
           {pestana === "chat" ? (
             <Chat d={d} ocupado={ocupado} hacer={hacer} onSeleccion={setSeleccion} onFicha={() => setPestana("ficha")}
