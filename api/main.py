@@ -2,7 +2,9 @@
 
 Correr con:  .venv/Scripts/python -m uvicorn api.main:app --reload --port 8000
 """
+import functools
 import sys
+import threading
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -30,10 +32,36 @@ def _proyecto(id: str) -> cartera.Proyecto:
         return cartera.obtener(id)
     except KeyError:
         raise HTTPException(404, f"No existe el proyecto {id}")
+    except ValueError as error:
+        raise HTTPException(500, str(error))
+
+
+def _editable(p: cartera.Proyecto) -> None:
+    """Con la ficha confirmada y los trámites en curso, la ficha no se toca."""
+    if p.hilo:
+        raise HTTPException(409, "La ficha ya está confirmada y los trámites están en curso.")
+
+
+# Un candado por proyecto: dos clics seguidos no se pisan al leer, cambiar y guardar el mismo archivo.
+_candados: dict[str, threading.RLock] = {}
+_guardia = threading.Lock()
+
+
+def exclusivo(f):
+    @functools.wraps(f)
+    def interior(*args, **kwargs):
+        with _guardia:
+            candado = _candados.setdefault(kwargs["id"], threading.RLock())
+        with candado:
+            return f(*args, **kwargs)
+    return interior
 
 
 def detalle(p: cartera.Proyecto) -> dict:
     ficha = p.f
+    orq = p.orquestador()
+    aviso = ("Este proyecto perdió el historial de sus trámites. Reinicia el proyecto para volver a empezar."
+             if orq and not orq.existe() else None)
     ok, motivo = ficha.puede_confirmarse()
     if ok and not ficha.confirmada and motor.indecisos(ficha):
         ok, motivo = False, "Falta decidir si aplica: " + ", ".join(motor.indecisos(ficha))
@@ -60,7 +88,7 @@ def detalle(p: cartera.Proyecto) -> dict:
             "conflictos": ficha.conflictos(), "mensajes": p.mensajes, "llm": llm_configurado(),
             "predio": predio.contraste(ficha, p.predio), "croma": predio.croma_configurado(),
             "firecrawl": enlaces.firecrawl_configurado(),
-            "resumen": cartera.resumen(p), "grafo": motor.vista(ficha, p.orquestador())}
+            "aviso": aviso, "resumen": cartera.resumen(p), "grafo": motor.vista(ficha, orq)}
 
 
 # ---------------------------------------------------------------- cartera
@@ -81,8 +109,7 @@ def crear(n: Nuevo):
 @app.post("/api/cartera/reiniciar")
 def reiniciar():
     """Vuelve la cartera a los cinco proyectos reales de ejemplo."""
-    for r in cartera.CARPETA.glob("*.json"):
-        r.unlink()
+    cartera.vaciar()
     cartera.sembrar(forzar=True)
     return ver_cartera()
 
@@ -98,8 +125,10 @@ class Mensaje(BaseModel):
 
 
 @app.post("/api/proyectos/{id}/mensaje")
+@exclusivo
 def mensaje(id: str, m: Mensaje):
     p = _proyecto(id)
+    _editable(p)
     ficha = p.f
     fragmentos, lecturas = _con_links(m.texto)
     if fragmentos:
@@ -120,13 +149,13 @@ class Respuesta(BaseModel):
 
 
 @app.post("/api/proyectos/{id}/respuesta")
+@exclusivo
 def respuesta_rapida(id: str, r: Respuesta):
     """Botones Sí/No de las preguntas del agente titular."""
     if r.clave not in CAMPOS or CAMPOS[r.clave].tipo is not bool:
         raise HTTPException(400, "solo se responden con botón las preguntas de sí o no")
     p = _proyecto(id)
-    if p.f.confirmada:
-        raise HTTPException(409, "la ficha ya está confirmada")
+    _editable(p)
     ficha = p.f
     pregunta = CAMPOS[r.clave].pregunta
     texto = "Sí" if r.valor else "No"
@@ -166,18 +195,33 @@ def _con_links(texto: str) -> tuple[list[Fragmento], list[str]]:
     return fragmentos, lineas
 
 
+MAX_PDF = 20 * 1024 * 1024  # 20 MB
+
+
 @app.post("/api/proyectos/{id}/pdf")
-async def pdf(id: str, archivo: UploadFile = File(...)):
+@exclusivo
+def pdf(id: str, archivo: UploadFile = File(...)):
     p = _proyecto(id)
+    _editable(p)
+    nombre = archivo.filename or "documento.pdf"
+    if not (nombre.lower().endswith(".pdf") or archivo.content_type == "application/pdf"):
+        raise HTTPException(400, "Solo se leen archivos PDF.")
+    archivo.file.seek(0, 2)
+    if archivo.file.tell() > MAX_PDF:
+        raise HTTPException(400, "El PDF pesa más de 20 MB.")
+    archivo.file.seek(0)
     ficha = p.f
-    fragmentos = leer_pdf(archivo.file, archivo.filename)
+    try:
+        fragmentos = leer_pdf(archivo.file, nombre)
+    except Exception:
+        raise HTTPException(400, f"No pude leer {nombre}: no parece un PDF válido.")
     if fragmentos:
-        respuesta = responder(ficha, fragmentos, f"Subí el documento {archivo.filename}. Revísalo.", p.mensajes)
+        respuesta = responder(ficha, fragmentos, f"Subí el documento {nombre}. Revísalo.", p.mensajes)
     else:
         respuesta = {"rol": "assistant",
-                     "texto": f"{archivo.filename} no tiene texto legible (¿es un escaneo?). Cuéntame los datos por aquí."}
+                     "texto": f"{nombre} no tiene texto legible (¿es un escaneo?). Cuéntame los datos por aquí."}
     p.ficha = ficha.a_dict()
-    p.mensajes += [{"rol": "user", "texto": f"📄 Subí {archivo.filename}"}, respuesta]
+    p.mensajes += [{"rol": "user", "texto": f"📄 Subí {nombre}"}, respuesta]
     return detalle(cartera.guardar(p))
 
 
@@ -187,10 +231,10 @@ class Edicion(BaseModel):
 
 
 @app.patch("/api/proyectos/{id}/ficha")
+@exclusivo
 def editar(id: str, e: Edicion):
     p = _proyecto(id)
-    if p.hilo:
-        raise HTTPException(409, "La ficha ya está confirmada y los trámites están en curso.")
+    _editable(p)
     if e.clave not in CAMPOS:
         raise HTTPException(400, f"Campo desconocido: {e.clave}")
     try:
@@ -209,15 +253,23 @@ class Resolucion(BaseModel):
 
 
 @app.post("/api/proyectos/{id}/conflicto")
+@exclusivo
 def conflicto(id: str, r: Resolucion):
     p = _proyecto(id)
+    _editable(p)
     ficha = p.f
+    dato = ficha.datos.get(r.clave)
+    if dato is None or not dato.alternativas:
+        raise HTTPException(400, f"«{r.clave}» no tiene un conflicto por resolver.")
+    if not 0 <= r.indice <= len(dato.alternativas):
+        raise HTTPException(400, "Esa opción no existe.")
     ficha.resolver(r.clave, r.indice)
     p.ficha = ficha.a_dict()
     return detalle(cartera.guardar(p))
 
 
 @app.post("/api/proyectos/{id}/confirmar")
+@exclusivo
 def confirmar(id: str):
     p = _proyecto(id)
     if p.hilo:
@@ -241,6 +293,7 @@ _ERRORES_CROMA = {
 
 
 @app.post("/api/proyectos/{id}/predio")
+@exclusivo
 def consultar_predio(id: str):
     """Consulta el predio en el SII. Solo lee: no cambia la ficha ni los trámites."""
     p = _proyecto(id)
@@ -261,11 +314,11 @@ class Uso(BaseModel):
 
 
 @app.post("/api/proyectos/{id}/predio/usar")
+@exclusivo
 def usar_predio(id: str, u: Uso):
     """Agrega a la ficha un dato del SII; si no calza con el actual, queda como conflicto."""
     p = _proyecto(id)
-    if p.hilo:
-        raise HTTPException(409, "La ficha ya está confirmada y los trámites están en curso.")
+    _editable(p)
     ficha = p.f
     try:
         predio.usar(ficha, p.predio, u.clave)
@@ -283,13 +336,18 @@ class Evento(BaseModel):
 
 
 @app.post("/api/proyectos/{id}/nodos/{nodo}")
+@exclusivo
 def evento(id: str, nodo: str, ev: Evento):
     p = _proyecto(id)
     o = p.orquestador()
     if o is None:
         raise HTTPException(409, "Confirma la ficha antes de mover los trámites.")
+    if not o.existe():
+        raise HTTPException(409, "Este proyecto perdió el historial de sus trámites. Reinicia el proyecto.")
     if ev.tipo not in ("envio", "resolucion"):
         raise HTTPException(400, "tipo debe ser envio o resolucion")
+    if ev.tipo == "resolucion" and ev.resultado not in ("aprobado", "observado"):
+        raise HTTPException(400, "resultado debe ser aprobado u observado")
     try:
         o.responder(nodo, ev.tipo, **({"resultado": ev.resultado, "nota": ev.nota} if ev.tipo == "resolucion" else {}))
     except ValueError as error:
