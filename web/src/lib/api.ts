@@ -155,6 +155,8 @@ export type Detalle = {
   ubicacion: {lat:number;lon:number;direccion:string;comuna:string;origen:"busqueda"|"mapa"|"manual"|"agente";fuente:string;confirmado_en:string;vigente:boolean}|null;
   actividad: TrabajoAgente[];
   demo: Demo | null;
+  /** Consulta de los mapas oficiales (paso 2); zona = el polígono del PRC que toca el predio. */
+  terreno: { confiable: boolean; consultado: string; zona: { NOM?: string; UPERM?: string } | null } | null;
 };
 
 /** Demo del pitch (Monjitas 690 desde cero): pasos ya mostrados de los 8. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, Check, CircleDashed, FileSearch, MessageSquare, Sparkles, TriangleAlert, X } from "lucide-react";
-import type { AristaGrafo, Campo, NodoGrafo } from "@/lib/api";
+import type { AristaGrafo, Campo, Detalle, NodoGrafo } from "@/lib/api";
 import { ESTADOS } from "@/lib/estados";
 import { Fuente } from "./VisorPdf";
 
@@ -20,8 +20,9 @@ const NORMAS_CIP = [
   "Afectaciones a utilidad pública y línea oficial",
 ];
 
-export default function PanelEntrada({ nodo, nodos, aristas, ficha, confirmada, conflictos, onCerrar, onSeleccion, onFicha }: {
-  nodo: NodoGrafo; nodos: NodoGrafo[]; aristas: AristaGrafo[]; ficha: Campo[]; confirmada: boolean; conflictos: string[];
+export default function PanelEntrada({ nodo, nodos, aristas, ficha, mapas = null, confirmada, conflictos, onCerrar, onSeleccion, onFicha }: {
+  nodo: NodoGrafo; nodos: NodoGrafo[]; aristas: AristaGrafo[]; ficha: Campo[]; mapas?: Detalle["terreno"];
+  confirmada: boolean; conflictos: string[];
   onCerrar: () => void; onSeleccion: (id: string) => void; onFicha: () => void;
 }) {
   const buscar = (id: string) => nodos.find((n) => n.id === id);
@@ -32,6 +33,7 @@ export default function PanelEntrada({ nodo, nodos, aristas, ficha, confirmada, 
   const llenos = proyecto.filter((c) => c.valor != null);
   const terreno = ficha.filter((c) => c.grupo === "terreno");
   const cip = buscar("cip");
+  const cipAprobado = cip?.estado === "aprobado";
 
   const etiqueta =
     nodo.id === "proyecto" ? (confirmada ? "Confirmada" : `${llenos.length} de ${proyecto.length} datos`)
@@ -137,18 +139,39 @@ export default function PanelEntrada({ nodo, nodos, aristas, ficha, confirmada, 
                 Las informa oficialmente el <b>Certificado de Informaciones Previas (CIP)</b> que emite la DOM.
               </p>
             </Seccion>
-            <Seccion titulo="Lo que traerá el CIP">
+            <Seccion titulo={cipAprobado ? "Lo que informa el CIP" : "Lo que traerá el CIP"}>
               <ul className="space-y-1.5">
-                {NORMAS_CIP.map((t) => (
-                  <li key={t} className="flex items-center justify-between gap-2">
-                    <span className="flex gap-2 text-slate-700"><CircleDashed size={13} className="mt-0.5 shrink-0 text-slate-300" /> {t}</span>
-                    <span className="shrink-0 text-[11px] text-slate-400">esperando CIP</span>
-                  </li>
-                ))}
+                {NORMAS_CIP.map((t, i) => {
+                  // La zona y sus usos ya se conocen por el mapa del PRC; el CIP la confirma.
+                  const zona = i === 0 && mapas?.confiable && mapas.zona?.NOM ? mapas.zona : null;
+                  return (
+                    <li key={t} className="flex items-start justify-between gap-2">
+                      <span className="flex min-w-0 gap-2 text-slate-700">
+                        {zona ? <Check size={13} className="mt-1 shrink-0 text-emerald-600" />
+                          : <CircleDashed size={13} className="mt-1 shrink-0 text-slate-300" />}
+                        <span className="min-w-0">
+                          {t}
+                          {zona && (
+                            <span className="mt-0.5 block text-xs text-slate-500" title={zona.UPERM}>
+                              <b className="font-medium text-slate-800">{zona.NOM}</b>
+                              {zona.UPERM ? ` · ${zona.UPERM.split(";").slice(0, 2).join(";")}…` : ""}
+                              <span className="block text-[11px] text-slate-400">Mapa del PRC (MINVU), consultado {mapas!.consultado} · referencial hasta el CIP</span>
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 shrink-0 text-[11px] text-slate-400">
+                        {zona ? "del mapa" : cipAprobado ? "falta el PDF" : "esperando CIP"}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             </Seccion>
             <Vacio icono={<Sparkles size={16} />}>
-              Cuando llegue el CIP, un agente lo leerá, anotará cada norma con su cita y revisará que el proyecto (pisos, superficie, viviendas) las cumpla antes del permiso.
+              {cipAprobado
+                ? "El CIP está aprobado, pero su PDF no está en el sistema: adjúntalo en el trámite del CIP para dejar cada norma con su cita y revisar que el proyecto (pisos, superficie, viviendas) las cumpla."
+                : "Cuando llegue el CIP, un agente lo leerá, anotará cada norma con su cita y revisará que el proyecto (pisos, superficie, viviendas) las cumpla antes del permiso."}
             </Vacio>
             {cip && (
               <button onClick={() => onSeleccion(cip.id)} className="flex items-center gap-1.5 text-xs text-blue-700 hover:underline">

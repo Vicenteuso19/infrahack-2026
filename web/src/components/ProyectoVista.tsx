@@ -285,6 +285,7 @@ export default function ProyectoVista() {
             nodos={d.grafo.nodos}
             aristas={d.grafo.aristas}
             ficha={d.ficha}
+            mapas={d.terreno}
             confirmada={d.confirmada}
             conflictos={d.conflictos}
             onCerrar={() => setSeleccion(null)}
