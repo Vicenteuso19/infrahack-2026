@@ -151,7 +151,7 @@ export type Detalle = {
   predio: Predio | null; croma: boolean;
   grafo: { nodos: NodoGrafo[]; aristas: AristaGrafo[]; bitacora: string[] };
   documentos: DocumentoPdf[];
-  ubicacion: {lat:number;lon:number;direccion:string;comuna:string;origen:"busqueda"|"mapa"|"manual";fuente:string;confirmado_en:string;vigente:boolean}|null;
+  ubicacion: {lat:number;lon:number;direccion:string;comuna:string;origen:"busqueda"|"mapa"|"manual"|"agente";fuente:string;confirmado_en:string;vigente:boolean}|null;
   actividad: TrabajoAgente[];
 };
 

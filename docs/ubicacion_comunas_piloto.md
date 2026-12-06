@@ -1,4 +1,4 @@
-# Ubicación de proyectos: piloto de cuatro comunas
+# Ubicación de proyectos: Región Metropolitana (52 comunas)
 
 ## Alcance acordado con Vicente
 
@@ -11,7 +11,7 @@ Plan Local explica la diferencia entre suelo residencial, factibilidad sanitaria
 ## Flujo en la web
 
 1. Abrir un proyecto y la pestaña **Ficha**. Debajo del cuadro 3D, pulsar **Ubicar terreno**.
-2. Elegir una de las cuatro comunas y escribir una dirección o referencia.
+2. Elegir una de las 52 comunas y escribir una dirección o referencia.
 3. Pulsar **Buscar dirección**. Las coincidencias quedan como propuestas; cuando no se encuentra número, se advierte que es una referencia aproximada.
 4. Elegir una coincidencia, hacer clic en el mapa o arrastrar el marcador. También se pueden ingresar latitud y longitud manualmente.
 5. **Confirmar punto y guardar en ficha** persiste el punto, dirección y comuna, con origen y fecha. El entorno 3D usa el punto confirmado para consultar los 200 metros alrededor.
@@ -30,7 +30,7 @@ El mapa usa Leaflet 1.9.4 y teselas estándar de OpenStreetMap, con atribución 
 
 ## Límites y calidad de las ubicaciones
 
-`web/src/data/comunas-piloto.json` conserva las cuatro geometrías descargadas del servicio **Comunas de Chile**, de origen INE y publicado por Centro de Datos OCUC, Observatorio de Ciudades UC. Metadatos del servicio: fecha de referencia 2026-04-30; se consultó el 6 de diciembre de 2026. La publicación indica libre disponibilidad no comercial y respeto de las condiciones de la fuente original; el archivo se incorpora para el piloto no comercial de la hackatón.
+`web/src/data/comunas-rm.json` conserva las 52 geometrías de la Región Metropolitana (simplificadas a unos 15 m de tolerancia; son un límite referencial, no cartografía oficial), consultadas del servicio **Comunas de Chile**, de origen INE y publicado por Centro de Datos OCUC, Observatorio de Ciudades UC. Metadatos del servicio: fecha de referencia 2026-04-30; se consultó el 6 de diciembre de 2026. La publicación indica libre disponibilidad no comercial y respeto de las condiciones de la fuente original; el archivo se incorpora para el piloto no comercial de la hackatón.
 
 Servicio: https://services9.arcgis.com/kKJR3Qt68ohAWuet/arcgis/rest/services/Comunas_de_Chile/FeatureServer/0
 

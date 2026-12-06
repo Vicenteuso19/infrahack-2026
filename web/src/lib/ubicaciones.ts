@@ -1,4 +1,4 @@
-import limites from "@/data/comunas-piloto.json";
+import limites from "@/data/comunas-rm.json";
 import { dentroComuna, type LimiteComuna } from "./comunas";
 
 type Ubicacion = {

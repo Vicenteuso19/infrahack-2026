@@ -24,6 +24,12 @@ def datos(tmp_path, monkeypatch):
     monkeypatch.setattr(titular, "llm_configurado", lambda: False)
     monkeypatch.setattr(especialistas, "llm_configurado", lambda: False)
     monkeypatch.setattr("proyecto.extraccion.llm_configurado", lambda: False)
+    # Ninguna prueba sale a internet por la búsqueda de direcciones; las que la necesitan la reemplazan.
+    import requests
+
+    def sin_red(*args, **kwargs):
+        raise requests.ConnectionError("sin red en las pruebas")
+    monkeypatch.setattr("proyecto.ubicacion.requests.get", sin_red)
     motor._checkpointer.cache_clear()
     motor._app.cache_clear()
     yield tmp_path
