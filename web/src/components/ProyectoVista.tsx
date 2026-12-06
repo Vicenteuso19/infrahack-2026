@@ -12,6 +12,7 @@ import PanelEntrada from "./PanelEntrada";
 import Ficha from "./Ficha";
 import Marca from "./Marca";
 import ActividadAgentes from "./ActividadAgentes";
+import VisorTerreno from "./VisorTerreno";
 import VisorPdf from "./VisorPdf";
 import { visor } from "@/lib/visor";
 
@@ -133,6 +134,7 @@ export default function ProyectoVista() {
             vacia={d.ficha.every((c) => c.valor == null)} confirmada={d.confirmada} />
 
           <ActividadAgentes d={d} ocupado={ocupado} seleccion={seleccion} onSeleccion={setSeleccion} />
+          <VisorTerreno key={d.id} d={d} seleccion={seleccion} onSeleccion={setSeleccion} />
 
           {d.aviso && (
             <div className="absolute bottom-16 left-1/2 z-20 max-w-[80%] -translate-x-1/2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 shadow">
