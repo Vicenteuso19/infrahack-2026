@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export default function Marca() {
+export default function Marca({ compacta = false }: { compacta?: boolean }) {
   return (
     <Link href="/" className="flex items-center gap-2.5">
       <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden>
@@ -12,7 +12,7 @@ export default function Marca() {
         <circle cx="22" cy="5" r="3.2" fill="#d97706" />
       </svg>
       <span className="text-sm font-semibold tracking-tight">
-        Trámites<span className="font-normal text-slate-400"> · gestor agéntico de permisos</span>
+        Trámites{!compacta && <span className="font-normal text-slate-400"> · gestor agéntico de permisos</span>}
       </span>
     </Link>
   );

@@ -75,11 +75,12 @@ test('el zoom cambia únicamente la transformación, con el mismo subárbol memo
     referencia=normalizado;
   }
 });
-test('el visor se presenta antes de los datos dentro de la ficha',()=>{
+test('el visor queda plegado bajo los datos y no se monta hasta abrirlo',()=>{
   const Ficha=cargar('src/components/Ficha.tsx').default;
   const d={id:'prueba',ficha:[],predio:null,croma:false,confirmada:false,resumen:{},documentos:[]};
   const html=renderToStaticMarkup(React.createElement(Ficha,{d,ocupado:false,hacer:()=>{},vistaTerreno:React.createElement('section',{'aria-label':'Visor del terreno'},'Mapa 3D')}));
-  assert.ok(html.indexOf('Mapa 3D')<html.indexOf('Proyecto (lo declara el titular)'));
+  assert.ok(html.indexOf('Datos listos')>=0 && html.indexOf('Datos listos')<html.indexOf('Ubicación y terreno 3D'));
+  assert.equal(html.includes('Mapa 3D'),false); // ni escena ni descarga del entorno mientras está plegado
 });
 
 test('el límite comunal impide usar una referencia antigua ubicada fuera de su comuna',()=>{

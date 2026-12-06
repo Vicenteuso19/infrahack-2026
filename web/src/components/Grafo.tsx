@@ -33,7 +33,7 @@ type IdEtapa = (typeof ETAPAS)[number]["id"];
 const etapaDe = (n: NodoGrafo): IdEtapa =>
   (ETAPAS.find((e) => (e.columnas as readonly number[]).includes(n.columna)) ?? ETAPAS[ETAPAS.length - 1]).id;
 
-type DatosNodo = { nodo: NodoGrafo; seleccionado: boolean; retraso: number; saliendo: boolean };
+type DatosNodo = { nodo: NodoGrafo; seleccionado: boolean; retraso: number; saliendo: boolean; guia: boolean };
 type Tono = "ok" | "obs" | "neutro";
 type DatosEtapa = {
   titulo: string; resumen: string; tono: Tono; plegada: boolean; estados: NodoGrafo["estado"][];
@@ -49,7 +49,7 @@ const ICONO = {
 // ---------------------------------------------------------------- nodo
 
 function Estacion({ data }: NodeProps<Node<DatosNodo>>) {
-  const { nodo, seleccionado, retraso, saliendo } = data;
+  const { nodo, seleccionado, retraso, saliendo, guia } = data;
   const e = ESTADOS[nodo.estado];
   const Icono = nodo.tipo === "entrada" ? FileText : ICONO[nodo.estado];
   const descartado = nodo.estado === "descartado";
@@ -70,7 +70,7 @@ function Estacion({ data }: NodeProps<Node<DatosNodo>>) {
         </div>
       )}
       <div
-        className={`relative rounded-xl border bg-white px-3 py-2 shadow-sm transition ${trabajando ? "pulso ring-2 ring-blue-200" : ""}`}
+        className={`relative rounded-xl border bg-white px-3 py-2 shadow-sm transition ${trabajando ? "pulso ring-2 ring-blue-200" : guia && !seleccionado ? "guia-foco" : ""}`}
         style={{
           width: ANCHO,
           borderColor: trabajando ? "#2563eb" : seleccionado ? "#0f172a" : e.color,
@@ -213,6 +213,7 @@ const ESTILO_ARISTA: Record<AristaGrafo["tipo"], React.CSSProperties> = {
 type Props = {
   nodos: NodoGrafo[]; aristas: AristaGrafo[]; seleccion: string | null; onSeleccion: (id: string | null) => void;
   vacia: boolean; confirmada: boolean;
+  foco?: string | null; // trámite que señala el asistente guía
 };
 
 export default function Grafo(props: Props) {
@@ -223,7 +224,7 @@ export default function Grafo(props: Props) {
   );
 }
 
-function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada }: Props) {
+function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada, foco = null }: Props) {
   const { fitView } = useReactFlow();
   const [verDescartados, setVerDescartados] = useState(false);
   const [repro, setRepro] = useState({ clave: 0, escalonada: true });
@@ -336,7 +337,7 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada }: P
 
   const rfNodos: Node<DatosNodo>[] = enGrafo.filter((n) => !plegadas.has(etapaVisible[n.id])).map((n) => ({
     id: n.id, type: "estacion", position: pos[n.id],
-    data: { nodo: n, seleccionado: n.id === seleccion, retraso: retraso(n.id), saliendo: saliendo.has(n.id) },
+    data: { nodo: n, seleccionado: n.id === seleccion, retraso: retraso(n.id), saliendo: saliendo.has(n.id), guia: n.id === foco },
     draggable: false,
   }));
 

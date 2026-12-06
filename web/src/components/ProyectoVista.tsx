@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2, Lock, MessageSquare, Table2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, CircleHelp, Lock, MessageSquare, Table2 } from "lucide-react";
 import { api, type Detalle, type TrabajoAgente } from "@/lib/api";
 import Chat from "./Chat";
 import Grafo, { Leyenda } from "./Grafo";
@@ -15,6 +15,8 @@ import ActividadAgentes from "./ActividadAgentes";
 import VisorTerreno from "./VisorTerreno";
 import VisorPdf from "./VisorPdf";
 import { visor } from "@/lib/visor";
+import { irA, pasoActual, siguienteAccion } from "@/lib/guia";
+import { Pasos, SiguientePaso } from "./Guia";
 
 export default function ProyectoVista() {
   const { id } = useParams<{ id: string }>();
@@ -98,6 +100,18 @@ export default function ProyectoVista() {
   const nodo = nodos.find((n) => n.id === seleccion) ?? null;
   const r = d.resumen;
 
+  // Asistente guía: qué conviene hacer ahora y dónde se hace.
+  const accion = siguienteAccion(d);
+  const destino = accion.destino;
+  const enChat = destino === "entrada" || destino === "preguntas";
+  const enPantalla = destino === "nodo" && seleccion === accion.nodo;
+  const ir = () => {
+    if (destino === "nodo") { if (accion.nodo) setSeleccion(accion.nodo); return; }
+    if (enChat) setPestana("chat");
+    if (destino === "conflicto") setPestana("ficha");
+    if (destino) irA(destino);
+  };
+
   return (
     <div className="flex h-screen flex-col">
       <header className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-3">
@@ -112,12 +126,15 @@ export default function ProyectoVista() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-5">
+        <div className="hidden min-w-0 flex-1 justify-center lg:flex">
+          <Pasos actual={pasoActual(d)} confirmada={d.confirmada} />
+        </div>
+        <div className="flex shrink-0 items-center gap-5">
           <div className="hidden text-right md:block">
             <div className="text-xs text-slate-500">Trámites aprobados</div>
             <div className="text-sm font-semibold tabular-nums">{r.avance.aprobados} de {r.avance.total}</div>
           </div>
-          <Marca />
+          <Marca compacta />
         </div>
       </header>
 
@@ -127,15 +144,17 @@ export default function ProyectoVista() {
           <div className="flex border-b border-slate-200 text-sm">
             <Pestana activa={pestana === "chat"} onClick={() => setPestana("chat")} icono={<MessageSquare size={15} />}>
               Agente titular
+              {enChat && pestana !== "chat" && <span className="guia-foco ml-1 h-2 w-2 rounded-full bg-blue-500" aria-label="Hay algo por hacer aquí" />}
             </Pestana>
             <Pestana activa={pestana === "ficha"} onClick={() => setPestana("ficha")} icono={<Table2 size={15} />}>
               Ficha {d.conflictos.length > 0 && <span className="ml-1 rounded-full bg-amber-500 px-1.5 text-[10px] text-white">{d.conflictos.length}</span>}
             </Pestana>
           </div>
           {pestana === "chat" ? (
-            <Chat d={d} ocupado={ocupado} hacer={hacer} onSeleccion={setSeleccion} onFicha={() => setPestana("ficha")} />
+            <Chat d={d} ocupado={ocupado} hacer={hacer} onSeleccion={setSeleccion} onFicha={() => setPestana("ficha")}
+              foco={enChat ? destino : null} />
           ) : (
-            <Ficha d={d} ocupado={ocupado} hacer={hacer}
+            <Ficha d={d} ocupado={ocupado} hacer={hacer} foco={destino === "conflicto"}
               vistaTerreno={<VisorTerreno key={d.id} d={d} seleccion={seleccion} onSeleccion={setSeleccion} hacer={hacer}/>} />
           )}
           <div className="border-t border-slate-200 p-3">
@@ -145,9 +164,10 @@ export default function ProyectoVista() {
               </div>
             ) : (
               <button
+                data-guia="confirmar"
                 disabled={!d.puede_confirmarse.ok || ocupado}
                 onClick={() => hacer(() => api.confirmar(d.id))}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 py-2.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-40"
+                className={`flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 py-2.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-40 ${destino === "confirmar" ? "guia-foco" : ""}`}
                 title={d.puede_confirmarse.motivo || undefined}
               >
                 <CheckCircle2 size={16} /> Confirmar ficha y arrancar trámites
@@ -161,18 +181,26 @@ export default function ProyectoVista() {
 
         {/* ------------------------------------------------ grafo */}
         <main className="relative min-w-0 flex-1">
-          <div className="absolute left-4 right-4 top-3 z-10 flex flex-wrap items-center justify-between gap-2">
-            <div className="rounded-lg border border-slate-200 bg-white/90 px-3 py-1.5 backdrop-blur">
-              <Leyenda />
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-white/90 px-3 py-1.5 text-xs text-slate-600 backdrop-blur">
-              {d.confirmada
-                ? "Haz clic en un trámite para ver su agente"
-                : "Borrador: el grafo cambia mientras completas la ficha"}
+          <div className="pointer-events-none absolute left-4 right-4 top-3 z-10 flex items-start gap-2">
+            <details className="group/leyenda pointer-events-auto relative">
+              <summary title={d.confirmada ? "Qué significa cada color" : "Borrador: el grafo cambia mientras completas la ficha"}
+                className="flex h-[54px] cursor-pointer list-none items-center gap-1.5 rounded-2xl border border-slate-200 bg-white/95 px-3 text-xs text-slate-600 shadow-sm backdrop-blur hover:text-slate-900">
+                <CircleHelp size={15} /> <span className="hidden xl:inline">Leyenda</span>
+              </summary>
+              <div className="absolute left-0 top-full mt-2 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+                <Leyenda />
+                <p className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+                  {d.confirmada ? "Haz clic en un trámite para ver su agente y su carpeta." : "Borrador: el grafo cambia mientras completas la ficha."}
+                </p>
+              </div>
+            </details>
+            <div className="pointer-events-auto min-w-0">
+              <SiguientePaso accion={accion} enPantalla={enPantalla} onIr={ir} />
             </div>
           </div>
           <Grafo nodos={nodos} aristas={d.grafo.aristas} seleccion={seleccion} onSeleccion={setSeleccion}
-            vacia={d.ficha.every((c) => c.valor == null)} confirmada={d.confirmada} />
+            vacia={d.ficha.every((c) => c.valor == null)} confirmada={d.confirmada}
+            foco={destino === "nodo" ? accion.nodo ?? null : null} />
 
           <ActividadAgentes d={vista} ocupado={ocupado} desconectado={actividadError} seleccion={seleccion} onSeleccion={setSeleccion} />
 

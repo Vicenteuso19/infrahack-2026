@@ -12,9 +12,10 @@ import { AuspicioVoz, BotonEscuchar, BotonMicrofono } from "./Voz";
 
 type Pendiente = { texto: string; sobre?: string; pdf?: boolean };
 
-export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
+export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha, foco = null }: {
   d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => Promise<boolean>;
   onSeleccion: (id: string) => void; onFicha: () => void;
+  foco?: "entrada" | "preguntas" | null; // dónde apunta el asistente guía
 }) {
   const [texto, setTexto] = useState("");
   const [pendiente, setPendiente] = useState<Pendiente | null>(null);
@@ -50,7 +51,7 @@ export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
           ) : (
             <Agente
               key={i} m={m} ultimo={i === ultimo && !pendiente}
-              activo={!ocupado}
+              activo={!ocupado} destacar={foco === "preguntas"}
               onSeleccion={onSeleccion} onFicha={onFicha}
               onSiNo={(clave, valor, pregunta) =>
                 con({ texto: valor ? "Sí" : "No", sobre: pregunta }, () => api.responder(d.id, clave, valor))}
@@ -71,18 +72,24 @@ export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
       </div>
 
       <div className="border-t border-slate-200 bg-white p-3">
-          {d.confirmada && (
-            <p className="mb-2 text-[11px]" style={{ color: ESTADOS.aprobado.texto }}>
-              Ficha confirmada: pregúntame por los trámites o dame un dato que falte. Los datos ya confirmados no cambian.
-            </p>
-          )}
-          {!d.llm && <p className="mb-2 text-[11px] text-amber-700">Sin LLM configurado: la extracción usa reglas simples.</p>}
-          <p className="mb-2 flex items-center gap-1 text-[11px] text-slate-500">
-            <Link2 size={12} className="shrink-0" />
-            {d.firecrawl
-              ? "Puedes pegar el link de una RCA, un acta o una página pública: lo leo con Firecrawl."
-              : "Puedes pegar el link de un PDF público: lo descargo directo (sin Firecrawl no leo escaneos)."}
-          </p>
+          <details className="group/ayuda mb-2 text-[11px] text-slate-500">
+            <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded hover:text-slate-800">
+              <Info size={12} className="shrink-0" /> Qué puedo hacer aquí
+              {!d.llm && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-label="Hay un aviso" />}
+              <ChevronDown size={12} className="transition group-open/ayuda:rotate-180" />
+            </summary>
+            <ul className="mt-1.5 space-y-1 rounded-lg bg-slate-50 px-2.5 py-2">
+              {d.confirmada && (
+                <li style={{ color: ESTADOS.aprobado.texto }}>Ficha confirmada: pregúntame por los trámites o dame un dato que falte. Los datos ya confirmados no cambian.</li>
+              )}
+              <li className="flex gap-1"><Link2 size={12} className="mt-px shrink-0" />
+                {d.firecrawl
+                  ? "Pega el link de una RCA, un acta o una página pública: lo leo con Firecrawl."
+                  : "Pega el link de un PDF público: lo descargo directo (sin Firecrawl no leo escaneos)."}</li>
+              <li className="flex gap-1"><FileUp size={12} className="mt-px shrink-0" /> Sube un PDF con el botón de la izquierda: leo sus datos y su fuente.</li>
+              {!d.llm && <li className="text-amber-700">Sin LLM configurado: la extracción usa reglas simples.</li>}
+            </ul>
+          </details>
           <form onSubmit={(e) => { e.preventDefault(); enviar(texto); }} className="relative flex gap-2">
             <button
               type="button" onClick={() => archivo.current?.click()} disabled={ocupado}
@@ -103,9 +110,9 @@ export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
               }}
             />
             <input
-              ref={entrada} value={texto} onChange={(e) => setTexto(e.target.value)} disabled={ocupado}
+              ref={entrada} data-guia="entrada" value={texto} onChange={(e) => setTexto(e.target.value)} disabled={ocupado}
               placeholder={ocupado ? "El agente está respondiendo…" : d.confirmada ? "Pregunta por un trámite o completa un dato…" : "Escríbele al agente o pega el link de un documento…"}
-              className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-slate-500 disabled:bg-slate-50"
+              className={`min-w-0 flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-slate-500 disabled:bg-slate-50 ${foco === "entrada" && !texto ? "guia-foco" : ""}`}
             />
             <button disabled={ocupado || !texto.trim()} className="rounded-xl bg-slate-900 p-2.5 text-white disabled:opacity-30">
               <SendHorizontal size={18} />
@@ -162,20 +169,53 @@ function Escribiendo({ pdf, link }: { pdf?: boolean; link?: boolean }) {
   );
 }
 
-function Agente({ m, ultimo, activo, onSeleccion, onFicha, onSiNo, onEscribir, onPosponer }: {
-  m: Mensaje; ultimo: boolean; activo: boolean;
+function Agente({ m, ultimo, activo, destacar, onSeleccion, onFicha, onSiNo, onEscribir, onPosponer }: {
+  m: Mensaje; ultimo: boolean; activo: boolean; destacar: boolean;
   onSeleccion: (id: string) => void; onFicha: () => void;
   onSiNo: (clave: string, valor: boolean, pregunta: string) => void; onEscribir: () => void;
   onPosponer: (clave: string, pregunta: string) => void;
 }) {
   const t = m.tramites;
   const hayTramites = t && (t.activados.length > 0 || t.descartados.length > 0);
+  // Solo el último mensaje se ve entero; los anteriores quedan en una línea y se abren con un clic.
+  const [abierto, setAbierto] = useState<boolean | null>(null);
+  const entero = abierto ?? ultimo;
+  const resumen = [
+    m.lecturas?.length && `leí ${m.lecturas.length === 1 ? "1 documento" : `${m.lecturas.length} documentos`}`,
+    m.anotados?.length && `anoté ${m.anotados.length === 1 ? "1 dato" : `${m.anotados.length} datos`}`,
+    m.deducidos?.length && `deduje ${m.deducidos.length === 1 ? "1 dato" : `${m.deducidos.length} datos`}`,
+    t?.activados.length && `+${t.activados.length} ${t.activados.length === 1 ? "trámite" : "trámites"}`,
+    t?.descartados.length && `−${t.descartados.length} ${t.descartados.length === 1 ? "descartado" : "descartados"}`,
+  ].filter(Boolean).join(" · ");
+  const largo = m.texto.length > 180 || m.texto.split("\n").length > 3;
+  if (!entero) {
+    return (
+      <div className="flex items-start gap-2 opacity-80 transition hover:opacity-100">
+        <Avatar />
+        <button onClick={() => setAbierto(true)} className="group min-w-0 flex-1 space-y-1 text-left" aria-expanded={false}>
+          <div className={`markdown rounded-2xl rounded-tl-md border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 ${largo ? "chat-plegado" : ""}`}>
+            <ReactMarkdown>{m.texto}</ReactMarkdown>
+          </div>
+          {(resumen || largo) && (
+            <span className="flex items-center gap-1 pl-1 text-[11px] text-slate-400 group-hover:text-slate-700">
+              {resumen && <Check size={11} className="text-green-600" />}
+              <span className="truncate">{resumen ? resumen.charAt(0).toUpperCase() + resumen.slice(1) : "Ver mensaje completo"}</span>
+              <ChevronDown size={12} className="shrink-0" />
+            </span>
+          )}
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="flex items-start gap-2">
       <Avatar />
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
           <span className="font-medium text-slate-500">Agente titular</span>
+          {!ultimo && (
+            <button onClick={() => setAbierto(false)} className="rounded px-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">Plegar</button>
+          )}
           <BotonEscuchar texto={m.texto} />
           {m.meta && (
             <span title={`Extracción: ${m.meta.extraccion} · Redacción: ${m.meta.redaccion}`} className="cursor-help">
@@ -266,7 +306,7 @@ function Agente({ m, ultimo, activo, onSeleccion, onFicha, onSiNo, onEscribir, o
         )}
 
         {ultimo && m.preguntas && m.preguntas.length > 0 && (
-          <div className="space-y-2">
+          <div data-guia="preguntas" className={`space-y-2 rounded-xl ${destacar ? "guia-foco" : ""}`}>
             {m.preguntas.map((p) => (
               <div key={p.clave} className="rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2.5 text-sm">
                 <div className="flex gap-2 text-blue-950">

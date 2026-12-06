@@ -27,7 +27,8 @@ function siguientePaso(nodo: NodoGrafo, nodos: NodoGrafo[], confirmada: boolean)
 export default function ActividadAgentes({ d, ocupado, desconectado, seleccion, onSeleccion }: {
   d: Detalle; ocupado: boolean; desconectado: boolean; seleccion: string | null; onSeleccion: (id: string) => void;
 }) {
-  const [abierto, setAbierto] = useState(true);
+  // Empieza plegado: el resumen de una línea basta; el detalle se abre con un clic.
+  const [abierto, setAbierto] = useState(false);
   const panelId = useId();
   const nodos = d.grafo.nodos
     .filter((n) => n.tipo === "tramite" && n.agente && n.estado !== "descartado")
@@ -42,7 +43,7 @@ export default function ActividadAgentes({ d, ocupado, desconectado, seleccion, 
     : !d.confirmada ? "A la espera de la ficha" : completados === nodos.length && nodos.length > 0 ? "Todos los trámites completados" : "Esperando el siguiente paso";
 
   return (
-    <section aria-label="Actividad de los agentes" className="absolute bottom-3 left-4 z-10 w-[380px] max-w-[calc(100%-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-lg shadow-slate-900/5 backdrop-blur-sm max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:w-auto max-sm:max-w-none">
+    <section aria-label="Actividad de los agentes" className={`absolute bottom-3 left-4 z-10 ${abierto ? "w-[380px]" : "w-[300px]"} max-w-[calc(100%-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-lg shadow-slate-900/5 backdrop-blur-sm max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:w-auto max-sm:max-w-none`}>
       <button type="button" onClick={() => setAbierto(!abierto)} aria-expanded={abierto} aria-controls={panelId}
         className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600">
         <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${trabajando ? "bg-blue-50 text-blue-600" : "bg-slate-100 text-slate-600"}`}>

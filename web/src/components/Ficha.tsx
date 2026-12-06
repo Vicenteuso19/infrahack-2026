@@ -1,35 +1,96 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, Pencil } from "lucide-react";
+import { AlertTriangle, Box, Building2, ChevronRight, CircleCheck, Pencil } from "lucide-react";
 import { api, type Campo, type Detalle } from "@/lib/api";
 import PredioSii from "./PredioSii";
 import { Fuente } from "./VisorPdf";
 
-export default function Ficha({ d, ocupado, hacer, vistaTerreno }: { d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => void; vistaTerreno?:ReactNode }) {
+const VISIBLES = 6; // por completar: los primeros a la vista, el resto con un clic
+
+export default function Ficha({ d, ocupado, hacer, vistaTerreno, foco = false }: {
+  d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => void; vistaTerreno?: ReactNode;
+  foco?: boolean; // el asistente guía apunta a un dato en conflicto
+}) {
+  const [verTodos, setVerTodos] = useState(false);
+  const [verTerreno, setVerTerreno] = useState(false);
   const grupos = [
     { id: "proyecto", titulo: "Proyecto (lo declara el titular)" },
     { id: "terreno", titulo: "Predio (capas públicas)" },
   ];
+  // Primero lo que pide algo: conflictos y datos del proyecto vacíos. Lo demás queda plegado.
+  const porCompletar = d.ficha.filter((c) => c.alternativas.length > 0 || (c.valor == null && c.grupo !== "terreno"))
+    .sort((a, b) => b.alternativas.length - a.alternativas.length);
+  const pendientes = new Set(porCompletar.map((c) => c.clave));
+  const listos = d.ficha.filter((c) => !pendientes.has(c.clave));
+  const visibles = verTodos ? porCompletar : porCompletar.slice(0, VISIBLES);
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
-      {vistaTerreno && <div className="px-4 pt-4">{vistaTerreno}</div>}
-      {grupos.map((g) => (
-        <section key={g.id} className="px-4 py-3">
-          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{g.titulo}</h3>
-          <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-            {d.ficha.filter((c) => c.grupo === g.id).map((c) => (
-              <Fila key={c.clave} c={c} d={d} ocupado={ocupado} hacer={hacer} />
-            ))}
+    <div className="min-h-0 flex-1 space-y-3 overflow-auto px-4 py-4">
+      {porCompletar.length > 0 ? (
+        <section>
+          <h3 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Por completar <span className="rounded-full bg-amber-100 px-1.5 text-amber-800">{porCompletar.length}</span>
+          </h3>
+          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+            {visibles.map((c) => <Fila key={c.clave} c={c} d={d} ocupado={ocupado} hacer={hacer} foco={foco} />)}
           </div>
+          {porCompletar.length > VISIBLES && (
+            <button onClick={() => setVerTodos(!verTodos)} className="mt-1.5 text-xs text-blue-700 hover:underline">
+              {verTodos ? "Ver menos" : `Ver ${porCompletar.length - VISIBLES} más`}
+            </button>
+          )}
         </section>
-      ))}
-      <PredioSii d={d} ocupado={ocupado} hacer={hacer} />
+      ) : (
+        <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-800">
+          <CircleCheck size={15} /> No falta ningún dato del proyecto.
+        </div>
+      )}
+
+      <Plegable icono={<CircleCheck size={15} className="text-green-600" />} titulo="Datos listos" extra={`${listos.length}`} abierto={porCompletar.length === 0}>
+        {grupos.map((g) => {
+          const filas = listos.filter((c) => c.grupo === g.id);
+          return filas.length > 0 && (
+            <section key={g.id} className="mb-3 last:mb-0">
+              <h4 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">{g.titulo}</h4>
+              <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                {filas.map((c) => <Fila key={c.clave} c={c} d={d} ocupado={ocupado} hacer={hacer} />)}
+              </div>
+            </section>
+          );
+        })}
+      </Plegable>
+
+      {vistaTerreno && (
+        <Plegable icono={<Box size={15} className="text-indigo-600" />} titulo="Ubicación y terreno 3D"
+          extra={d.ubicacion?.vigente ? "ubicación confirmada" : "ubicación por confirmar"} onAbrir={setVerTerreno}>
+          {verTerreno && vistaTerreno}
+        </Plegable>
+      )}
+
+      <Plegable icono={<Building2 size={15} className="text-slate-500" />} titulo="Contrastar con el SII"
+        extra={d.predio ? (d.predio.filas.some((f) => f.resultado === "difiere") ? "hay diferencias" : "consultado") : undefined}>
+        <div className="-mx-3 -my-3"><PredioSii d={d} ocupado={ocupado} hacer={hacer} /></div>
+      </Plegable>
     </div>
   );
 }
 
-function Fila({ c, d, ocupado, hacer }: { c: Campo; d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => void }) {
+function Plegable({ icono, titulo, extra, abierto = false, onAbrir, children }: {
+  icono: ReactNode; titulo: string; extra?: string; abierto?: boolean; onAbrir?: (abierto: boolean) => void; children: ReactNode;
+}) {
+  return (
+    <details open={abierto} onToggle={(e) => onAbrir?.(e.currentTarget.open)} className="group rounded-xl border border-slate-200 bg-white">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+        <ChevronRight size={14} className="shrink-0 text-slate-400 transition group-open:rotate-90" />
+        {icono} {titulo}
+        {extra && <span className="ml-auto truncate font-normal text-slate-400">{extra}</span>}
+      </summary>
+      <div className="border-t border-slate-100 px-3 py-3">{children}</div>
+    </details>
+  );
+}
+
+function Fila({ c, d, ocupado, hacer, foco = false }: { c: Campo; d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => void; foco?: boolean }) {
   const [editando, setEditando] = useState(false);
   const [valor, setValor] = useState(c.valor ?? "");
   const conflicto = c.alternativas.length > 0;
@@ -42,7 +103,7 @@ function Fila({ c, d, ocupado, hacer }: { c: Campo; d: Detalle; ocupado: boolean
   };
 
   return (
-    <div className={`px-3 py-2 ${conflicto ? "bg-amber-50" : ""}`}>
+    <div data-guia={conflicto ? "conflicto" : undefined} className={`px-3 py-2 ${conflicto ? "bg-amber-50" : ""} ${conflicto && foco ? "guia-foco" : ""}`}>
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs text-slate-500">
           {c.etiqueta}{c.unidad ? ` (${c.unidad})` : ""}

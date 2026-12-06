@@ -64,23 +64,8 @@ export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, 
         <button onClick={onCerrar} className="rounded-md p-1 text-slate-400 hover:bg-slate-100"><X size={18} /></button>
       </div>
 
-      <div className="flex-1 space-y-5 overflow-auto p-4 text-sm">
-        <button disabled={ocupado || nodo.actividad?.estado === "trabajando"} onClick={onInvestigar}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40">
-          <Bot size={15} /> {nodo.actividad?.estado === "trabajando" ? nodo.actividad.tarea : "Investigar expediente y fuentes oficiales"}
-        </button>
-        {nodo.investigacion && <InformeAgente informe={nodo.investigacion} />}
-        {c && (
-          <div className={`flex gap-3 rounded-xl border p-3 ${c.borrador ? "border-slate-200 bg-slate-50" : "border-blue-200 bg-blue-50/60"}`}>
-            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${c.borrador ? "bg-slate-400" : "bg-gradient-to-br from-blue-500 to-indigo-600"}`}>
-              <Bot size={18} />
-            </span>
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-slate-700">{c.agente ? `Agente ${c.agente.replace("agente_", "").toUpperCase()}` : "Agente"}</div>
-              <p className="mt-0.5 text-slate-800">{c.resumen}</p>
-            </div>
-          </div>
-        )}
+      <div className="flex-1 space-y-3 overflow-auto p-4 text-sm">
+        <QueHacer nodo={nodo} confirmada={confirmada} faltan={faltan} vacios={vacios} nombre={nombre} onFicha={onFicha} />
 
         {obs ? (
           <ObservacionVista obs={obs} organismo={nodo.organismo} documentos={documentos} onPunto={onPunto} onFicha={onFicha} />
@@ -98,58 +83,71 @@ export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, 
           </Seccion>
         )}
 
-        <Recibidos documentos={documentos} organismo={nodo.organismo} ocupado={ocupado} onSubir={onSubir} />
-
         {c && (
-          <Seccion titulo={c.borrador ? "Carpeta (borrador)" : `Carpeta para ${nodo.organismo}`}>
+          <Plegable titulo={c.borrador ? "Carpeta (borrador)" : `Carpeta para ${nodo.organismo}`}
+            extra={`${c.archivos.length} ${c.archivos.length === 1 ? "documento" : "documentos"}`}
+            abierto={nodo.estado === "en_curso" || nodo.estado === "observado"}>
             <div className="space-y-2">
               {c.archivos.map((a) => <Miniatura key={a.id} a={a} borrador={c.borrador} onClick={() => setAbierto(a)} />)}
             </div>
-          </Seccion>
+          </Plegable>
         )}
 
-        {c && (
-          <details className="group rounded-lg border border-slate-200" open={!c.borrador}>
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              <ChevronRight size={14} className="transition group-open:rotate-90" /> Cómo llegué aquí ({c.pasos.length} pasos)
-            </summary>
-            <ol className="relative ml-5 space-y-2 border-l border-slate-200 pb-3 pl-4 pr-3">
-              {c.pasos.map((p, i) => (
-                <li key={i} className="relative">
-                  <span className={`absolute -left-[23px] top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full ring-2 ring-white ${
-                    p.hecho ? "bg-green-500" : p.actual ? "animate-pulse bg-blue-500" : "bg-slate-300"}`}>
-                    {p.hecho && <Check size={9} strokeWidth={3} className="text-white" />}
-                  </span>
-                  <span className={p.hecho ? "text-slate-700" : p.actual ? "font-medium text-blue-900" : "text-slate-400"}>{p.texto}</span>
-                </li>
-              ))}
-            </ol>
-          </details>
-        )}
+        <Plegable titulo={`Documentos de ${nodo.organismo}`} extra={documentos.length ? `${documentos.length} PDF` : "ninguno aún"}
+          abierto={nodo.estado === "esperando" && documentos.length > 0}>
+          <Recibidos documentos={documentos} ocupado={ocupado} onSubir={onSubir} />
+        </Plegable>
 
-        <Seccion titulo="¿Por qué está en el grafo?">
-          <p className="text-slate-700">{nodo.motivo}</p>
-          <p className="mt-1 text-[11px] text-slate-400">Lo decide una regla en código, no el modelo.</p>
-        </Seccion>
+        <Plegable titulo="Investigación del agente" extra={nodo.investigacion ? "con informe" : undefined}>
+          <button disabled={ocupado || nodo.actividad?.estado === "trabajando"} onClick={onInvestigar}
+            className="mb-3 flex w-full items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800 hover:bg-blue-100 disabled:opacity-40">
+            <Bot size={15} /> {nodo.actividad?.estado === "trabajando" ? nodo.actividad.tarea : "Investigar expediente y fuentes oficiales"}
+          </button>
+          {nodo.investigacion ? <InformeAgente informe={nodo.investigacion} />
+            : <p className="text-xs text-slate-500">El agente revisa el expediente y las fuentes oficiales, y deja un informe con citas.</p>}
+        </Plegable>
 
-        {(nodo.plazo || nodo.canal) && (
-          <div className="grid grid-cols-2 gap-3">
-            {nodo.plazo && <Mini titulo="Plazo del organismo" valor={nodo.plazo} />}
-            {nodo.canal && <Mini titulo="Canal" valor={nodo.canal} />}
+        <Plegable titulo="Detalles del trámite" extra={nodo.plazo ?? undefined}>
+          <div className="space-y-4">
+            <Seccion titulo="¿Por qué está en el grafo?">
+              <p className="text-slate-700">{nodo.motivo}</p>
+              <p className="mt-1 text-[11px] text-slate-400">Lo decide una regla en código, no el modelo.</p>
+            </Seccion>
+
+            {(nodo.plazo || nodo.canal) && (
+              <div className="grid grid-cols-2 gap-3">
+                {nodo.plazo && <Mini titulo="Plazo del organismo" valor={nodo.plazo} />}
+                {nodo.canal && <Mini titulo="Canal" valor={nodo.canal} />}
+              </div>
+            )}
+
+            {nodo.bloqueado_por.length > 0 && (
+              <Seccion titulo="Esperando a">
+                <ul className="space-y-1">
+                  {nodo.bloqueado_por.map((b) => (
+                    <li key={b} className="flex items-center gap-2 text-slate-700"><Hourglass size={13} className="text-slate-400" /> {nombre(b)}</li>
+                  ))}
+                </ul>
+              </Seccion>
+            )}
+
+            {c && (
+              <Seccion titulo={`Cómo llegó aquí el agente (${c.pasos.length} pasos)`}>
+                <ol className="relative ml-1.5 space-y-2 border-l border-slate-200 pl-4">
+                  {c.pasos.map((p, i) => (
+                    <li key={i} className="relative">
+                      <span className={`absolute -left-[23px] top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full ring-2 ring-white ${
+                        p.hecho ? "bg-green-500" : p.actual ? "animate-pulse bg-blue-500" : "bg-slate-300"}`}>
+                        {p.hecho && <Check size={9} strokeWidth={3} className="text-white" />}
+                      </span>
+                      <span className={p.hecho ? "text-slate-700" : p.actual ? "font-medium text-blue-900" : "text-slate-400"}>{p.texto}</span>
+                    </li>
+                  ))}
+                </ol>
+              </Seccion>
+            )}
           </div>
-        )}
-
-        {nodo.bloqueado_por.length > 0 && (
-          <Seccion titulo="Esperando a">
-            <ul className="space-y-1">
-              {nodo.bloqueado_por.map((b) => (
-                <li key={b} className="flex items-center gap-2 text-slate-700"><Hourglass size={13} className="text-slate-400" /> {nombre(b)}</li>
-              ))}
-            </ul>
-          </Seccion>
-        )}
-
-
+        </Plegable>
       </div>
 
       {confirmada && (nodo.estado === "en_curso" || nodo.estado === "observado") && (
@@ -220,13 +218,13 @@ const COLOR_DOC: Record<TipoDocumento, string> = {
 };
 
 // PDF que llegaron del organismo o que respaldan el trámite. Se abren en el visor.
-function Recibidos({ documentos, organismo, ocupado, onSubir }: {
-  documentos: DocumentoPdf[]; organismo: string; ocupado: boolean; onSubir: Subir;
+function Recibidos({ documentos, ocupado, onSubir }: {
+  documentos: DocumentoPdf[]; ocupado: boolean; onSubir: Subir;
 }) {
   const [tipo, setTipo] = useState<TipoDocumento>("resolucion");
   const elegir = useRef<HTMLInputElement>(null);
   return (
-    <Seccion titulo={`Documentos de ${organismo}`}>
+    <div>
       {documentos.length === 0 && <p className="mb-2 text-xs text-slate-500">Aún no hay PDF de este trámite.</p>}
       <ul className="mb-2 space-y-1.5">
         {documentos.map((x) => (
@@ -259,7 +257,7 @@ function Recibidos({ documentos, organismo, ocupado, onSubir }: {
           <Upload size={13} /> Subir PDF
         </button>
       </div>
-    </Seccion>
+    </div>
   );
 }
 
@@ -317,6 +315,62 @@ function Miniatura({ a, borrador, onClick }: { a: Archivo; borrador: boolean; on
       </ul>
       <div className="mt-1.5 pl-[23px] text-[11px] font-medium text-blue-700 group-hover:underline">Ver documento completo</div>
     </button>
+  );
+}
+
+// Lo primero que se lee al abrir un trámite: qué hacer ahora, dicho en una frase.
+function QueHacer({ nodo, confirmada, faltan, vacios, nombre, onFicha }: {
+  nodo: NodoGrafo; confirmada: boolean; faltan: number; vacios: string[]; nombre: (id: string) => string; onFicha: () => void;
+}) {
+  const c = nodo.carpeta;
+  const donde = nodo.canal ?? nodo.organismo;
+  let titulo: string;
+  let tono = "border-slate-200 bg-slate-50 text-slate-800";
+  let accionFicha = false;
+  if (!confirmada) titulo = "Se activa cuando confirmes la ficha.";
+  else if (nodo.estado === "observado") {
+    titulo = faltan > 0 ? `Responde ${faltan === 1 ? "el punto pendiente" : `los ${faltan} puntos pendientes`} y vuelve a enviar.` : "Todo respondido: vuelve a enviar la carpeta.";
+    tono = "border-red-200 bg-red-50 text-red-900";
+  } else if (nodo.estado === "en_curso") {
+    if (vacios.length) { titulo = `Falta en la solicitud: ${vacios.join(", ")}.`; accionFicha = true; }
+    else titulo = `Revisa la carpeta y apruébala. Después la ingresas tú en ${donde}.`;
+    tono = "border-blue-200 bg-blue-50 text-blue-950";
+  } else if (nodo.estado === "esperando") {
+    titulo = `Está en ${nodo.organismo}. Si no la has ingresado, hazlo en ${donde}; te aviso cuando respondan.`;
+    tono = "border-amber-200 bg-amber-50 text-amber-950";
+  } else if (nodo.estado === "falta_dato") {
+    titulo = "Falta un dato para saber si este trámite aplica."; accionFicha = true;
+    tono = "border-amber-200 bg-amber-50 text-amber-950";
+  } else if (nodo.estado === "pendiente") {
+    titulo = nodo.bloqueado_por.length ? `Espera a: ${nodo.bloqueado_por.map(nombre).join(", ")}.` : "Se activa cuando termine el paso anterior.";
+  } else if (nodo.estado === "aprobado") {
+    titulo = "Aprobado. No queda nada pendiente aquí.";
+    tono = "border-green-200 bg-green-50 text-green-900";
+  } else titulo = "No aplica a este proyecto.";
+  return (
+    <div className={`rounded-xl border p-3 ${tono}`}>
+      <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">Qué hacer ahora</div>
+      <p className="mt-0.5 font-medium leading-snug">{titulo}</p>
+      {accionFicha && <button onClick={onFicha} className="mt-1 text-xs font-medium text-blue-700 hover:underline">Completar en la ficha →</button>}
+      {c?.resumen && (
+        <p className="mt-2 flex gap-1.5 border-t border-current/10 pt-2 text-xs opacity-80">
+          <Bot size={14} className="mt-px shrink-0" />
+          <span><b className="font-semibold">{c.agente ? `Agente ${c.agente.replace("agente_", "").toUpperCase()}` : "Agente"}:</b> {c.resumen}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Plegable({ titulo, extra, abierto = false, children }: { titulo: string; extra?: string; abierto?: boolean; children: React.ReactNode }) {
+  return (
+    <details open={abierto} className="group rounded-xl border border-slate-200">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+        <ChevronRight size={14} className="shrink-0 text-slate-400 transition group-open:rotate-90" /> {titulo}
+        {extra && <span className="ml-auto truncate pl-2 font-normal text-slate-400">{extra}</span>}
+      </summary>
+      <div className="border-t border-slate-100 p-3">{children}</div>
+    </details>
   );
 }
 
