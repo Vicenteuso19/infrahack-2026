@@ -10,6 +10,7 @@ import {
   Building2,
   Clock3,
   MapPin,
+  Play,
   Plus,
   RotateCcw,
   Send,
@@ -51,6 +52,18 @@ export default function Cartera() {
     }
   }
 
+  async function demo() {
+    setCreando(true);
+    setError(null);
+    try {
+      const d = await api.crearDemo();
+      router.push(`/proyectos/${d.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setCreando(false);
+    }
+  }
+
   async function reiniciar() {
     if (!window.confirm("¿Volver a los cinco proyectos de ejemplo? Se borran los proyectos que creaste y todo su avance.")) return;
     setReiniciando(true);
@@ -80,6 +93,15 @@ export default function Cartera() {
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               Demo activa
             </span>
+            <button
+              onClick={demo}
+              disabled={creando}
+              className="flex items-center gap-2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-700 disabled:opacity-50"
+              title="Monjitas 690 desde cero, paso a paso (pitch)"
+            >
+              <Play size={14} />
+              <span className="hidden sm:inline">Demo Monjitas</span>
+            </button>
             <button
               onClick={reiniciar}
               disabled={reiniciando}

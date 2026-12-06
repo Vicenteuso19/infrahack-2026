@@ -37,6 +37,7 @@ class Proyecto:
     investigaciones: dict = field(default_factory=dict)  # último informe real por trámite
     terreno: dict | None = None  # última revisión de las capas públicas (territorio.py), como evidencia
     pospuestos: list = field(default_factory=list)  # datos que el usuario aún no tiene: no se vuelven a preguntar
+    demo: int | None = None  # pasos de la demo del pitch ya mostrados (demo.py); None si no es la demo
     actualizado: str = ""
 
     @property
@@ -111,6 +112,20 @@ def vaciar() -> None:
     for d in CARPETA.iterdir():
         if d.is_dir():
             shutil.rmtree(d, ignore_errors=True)  # los PDF subidos de cada proyecto
+
+
+def borrar(id: str) -> None:
+    """Quita un proyecto, su hilo del orquestador y sus PDF. Si no existe, no hace nada."""
+    ruta = CARPETA / f"{id}.json"
+    if _ID.fullmatch(id) and ruta.exists():
+        try:
+            hilo = json.loads(ruta.read_text(encoding="utf-8")).get("hilo")
+        except (OSError, ValueError, AttributeError):
+            hilo = None
+        if hilo:
+            motor.borrar_hilo(hilo)
+        ruta.unlink()
+    shutil.rmtree(CARPETA / id, ignore_errors=True)
 
 
 def crear(nombre: str) -> Proyecto:

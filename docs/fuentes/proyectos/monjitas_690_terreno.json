@@ -1,0 +1,40 @@
+{
+ "punto": {
+  "lon": -70.64710133160042,
+  "lat": -33.43695718007133,
+  "encontrada": "690 MONJITAS",
+  "puntaje": 100.0
+ },
+ "radio_m": 39,
+ "confiable": true,
+ "consultado": "2026-12-06",
+ "avisos": [],
+ "resultados": [
+  {
+   "clave": "prc",
+   "valor": "Zona A",
+   "fuente": "PRC de Santiago (GeoIDE MINVU)",
+   "cita": "Zona A; usos permitidos: Residencial; Equipamiento de todo tipo, con excepciones; Actividad productiva, talleres artesanales verl Art. 9 y códigos CIIU N°2; Infraestructura de transporte y sanitaria; Espacio público; Área verde. Mayor detalle en Ordenanza; Resolución 26 del 27/01/1990. Es la zona a menos de 25 m del punto (puede ser la vecina si el predio está en un borde) y la capa puede no tener las últimas modificaciones del plan."
+  },
+  {
+   "clave": "zona_tipica",
+   "valor": false,
+   "fuente": "capa CMN de zonas típicas (ArcGIS MINVU, ZT_MN)",
+   "cita": "Sin zona típica ni monumento a menos de 39 m (capa editada en 2019)."
+  },
+  {
+   "clave": "intersecta_cauce",
+   "valor": false,
+   "fuente": "capa de hidrografía RM (ArcGIS MINVU, HIDRO_RM)",
+   "cita": "Sin cauces a menos de 39 m del punto (la escala de la capa no está declarada: puede faltar algún estero o quebrada menor)."
+  }
+ ],
+ "zona": {
+  "ZONA": "A",
+  "NOM": "Zona A",
+  "UPERM": "Residencial; Equipamiento de todo tipo, con excepciones; Actividad productiva, talleres artesanales verl Art. 9 y códigos CIIU N°2; Infraestructura de transporte y sanitaria; Espacio público; Área verde. Mayor detalle en Ordenanza",
+  "P_DO": "27/01/1990",
+  "T_DO": "Resolución",
+  "N_DOC": "26"
+ }
+}

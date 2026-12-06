@@ -17,6 +17,7 @@ import VisorPdf from "./VisorPdf";
 import { visor } from "@/lib/visor";
 import { irA, pasoActual, siguienteAccion } from "@/lib/guia";
 import { Pasos, SiguientePaso } from "./Guia";
+import ControlDemo from "./ControlDemo";
 
 export default function ProyectoVista() {
   const { id } = useParams<{ id: string }>();
@@ -123,6 +124,22 @@ export default function ProyectoVista() {
   const nodo = nodos.find((n) => n.id === seleccion) ?? null;
   const r = d.resumen;
 
+  // Demo del pitch: cada paso deja a la vista lo que hay que mirar (sin tocar la preferencia guardada del lateral).
+  async function avanzarDemo(): Promise<boolean> {
+    const paso = (d?.demo?.paso ?? 0) + 1;
+    const ok = await hacer(() => api.demoSiguiente(id));
+    if (!ok) return false;
+    if (paso === 1 || paso === 3) { setPestana("chat"); setLateralEstado(true); setSeleccion(null); }
+    if (paso === 2) { setPestana("ficha"); setLateralEstado(true); }
+    if (paso === 4) { setLateralEstado(false); setSeleccion(null); }
+    if (paso === 5) setSeleccion("imiv");
+    if (paso >= 6) setSeleccion(null);
+    return true;
+  }
+  const reiniciarDemo = () => {
+    hacer(() => api.crearDemo()).then((ok) => { if (ok) { setPestana("chat"); setLateralEstado(true); setSeleccion(null); } });
+  };
+
   // Asistente guía: qué conviene hacer ahora y dónde se hace.
   const accion = siguienteAccion(d);
   const destino = accion.destino;
@@ -151,7 +168,7 @@ export default function ProyectoVista() {
           </div>
         </div>
         <div className="hidden min-w-0 flex-1 justify-center lg:flex">
-          <Pasos actual={pasoActual(d)} confirmada={d.confirmada} trabajando={ocupado || trabajos.some((t) => t.estado === "trabajando")} />
+          <Pasos actual={d.demo && !d.confirmada ? d.demo.paso + 1 : pasoActual(d)} confirmada={d.confirmada} trabajando={ocupado || trabajos.some((t) => t.estado === "trabajando")} />
         </div>
         <div className="flex shrink-0 items-center gap-5">
           <div className="hidden text-right md:block">
@@ -241,6 +258,11 @@ export default function ProyectoVista() {
           <Grafo nodos={nodos} aristas={d.grafo.aristas} seleccion={seleccion} onSeleccion={setSeleccion}
             vacia={d.ficha.every((c) => c.valor == null)} confirmada={d.confirmada} actividad={trabajos}
             foco={destino === "nodo" ? accion.nodo ?? null : null} />
+
+          {d.demo && (
+            <ControlDemo demo={d.demo} ocupado={ocupado}
+              onSiguiente={avanzarDemo} onReiniciar={reiniciarDemo} />
+          )}
 
           <ActividadAgentes d={vista} ocupado={ocupado} desconectado={actividadError} seleccion={seleccion} onSeleccion={setSeleccion} />
 

@@ -22,7 +22,7 @@ sys.path.insert(0, str(RAIZ / "src"))
 load_dotenv(RAIZ / ".env")
 
 from croma_infra import CromaError  # noqa: E402
-from proyecto import actividad, carpeta, cartera, documentos, enlaces, especialistas, motor, observaciones, predio, territorio, ubicacion, voz  # noqa: E402
+from proyecto import actividad, carpeta, cartera, demo, documentos, enlaces, especialistas, motor, observaciones, predio, territorio, ubicacion, voz  # noqa: E402
 from proyecto.extraccion import Extraido, Fragmento, leer_pdf, llm_configurado  # noqa: E402
 from proyecto.ficha import CAMPOS, FUENTE_ARQUITECTO, PRIORIDAD, convertir  # noqa: E402
 from proyecto.organismos import deducidos  # noqa: E402
@@ -172,7 +172,7 @@ def detalle(p: cartera.Proyecto) -> dict:
             "firecrawl": enlaces.firecrawl_configurado(),
             "aviso": aviso, "resumen": cartera.resumen(p), "grafo": observaciones.anotar(vista, p.observaciones, ficha),
             "documentos": [documentos.publico(p.id, d) for d in p.documentos],
-            "actividad": actividad.listar(p.id)}
+            "actividad": actividad.listar(p.id), "demo": demo.estado(p)}
 
 
 # ---------------------------------------------------------------- cartera
@@ -281,6 +281,25 @@ def reiniciar():
     cartera.vaciar()
     cartera.sembrar(forzar=True)
     return ver_cartera()
+
+
+# ---------------------------------------------------------------- demo del pitch (demo.py)
+@app.post("/api/demo")
+def crear_demo():
+    """Monjitas 690 desde cero; si ya existía, vuelve a empezar."""
+    with _guardia:
+        candado = _candados.setdefault(demo.ID, threading.RLock())
+    with candado:
+        return detalle(demo.crear())
+
+
+@app.post("/api/proyectos/{id}/demo/siguiente")
+@exclusivo
+def avanzar_demo(id: str):
+    try:
+        return detalle(demo.siguiente(_proyecto(id)))
+    except ValueError as error:
+        raise HTTPException(409, str(error))
 
 
 # ---------------------------------------------------------------- proyecto y ficha

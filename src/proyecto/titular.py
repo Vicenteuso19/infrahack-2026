@@ -36,7 +36,7 @@ def mostrar(valor) -> str:
 def responder(ficha: Ficha, fragmentos: list[Fragmento], mensaje: str | None = None,
               historial: list[dict] | None = None, directos: list[Extraido] | None = None,
               confirmada: bool = False, contexto: dict | None = None, pospuestos: list[str] | None = None,
-              terreno: Callable[[Ficha], dict] | None = None) -> dict:
+              terreno: Callable[[Ficha], dict] | None = None, redactar: bool = True) -> dict:
     """Registra lo extraído en la ficha y devuelve el mensaje del agente titular.
 
     mensaje: lo que escribió el usuario (o una descripción, si subió un PDF).
@@ -48,6 +48,7 @@ def responder(ficha: Ficha, fragmentos: list[Fragmento], mensaje: str | None = N
     terreno(ficha): revisa las capas públicas con la ficha ya actualizada; devuelve
     {"extraidos": [Extraido], "resumen": dict | None}. Corre antes de armar las preguntas, para no
     preguntar lo que el mapa ya respondió.
+    redactar=False: texto fijo, sin esperar al LLM (la demo del escenario).
     Devuelve {"rol", "texto", "anotados", "deducidos", "tramites", "preguntas", "conflictos", "meta"}.
     """
     antes = {t["id"]: t["aplica"] for t in _tramites(ficha)}
@@ -120,7 +121,7 @@ def responder(ficha: Ficha, fragmentos: list[Fragmento], mensaje: str | None = N
         texto, redaccion = (f"Perfecto. Escríbelo aquí abajo, por ejemplo: «{CAMPOS[pendiente].etiqueta}: "
                             f"{_EJEMPLO.get(pendiente, '…')}»."), "texto fijo"
         preguntas = [p for p in preguntas if p["clave"] != pendiente]
-    if texto is None and llm_configurado():
+    if texto is None and redactar and llm_configurado():
         try:
             texto = _redactar(mensaje or "", historial or [], hechos)
         except Exception:  # la demo sigue aunque el LLM falle

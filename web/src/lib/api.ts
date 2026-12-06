@@ -154,6 +154,13 @@ export type Detalle = {
   documentos: DocumentoPdf[];
   ubicacion: {lat:number;lon:number;direccion:string;comuna:string;origen:"busqueda"|"mapa"|"manual"|"agente";fuente:string;confirmado_en:string;vigente:boolean}|null;
   actividad: TrabajoAgente[];
+  demo: Demo | null;
+};
+
+/** Demo del pitch (Monjitas 690 desde cero): pasos ya mostrados de los 8. */
+export type Demo = {
+  paso: number; total: number; terminada: boolean;
+  pasos: { titulo: string; detalle: string; pausa: boolean }[];
 };
 
 export type Evento = {
@@ -199,6 +206,8 @@ export const api = {
   },
   cartera: () => pedir<Resumen[]>("/cartera"),
   reiniciar: () => pedir<Resumen[]>("/cartera/reiniciar", json("POST")),
+  crearDemo: () => pedir<Detalle>("/demo", json("POST")),
+  demoSiguiente: (id: string) => pedir<Detalle>(`/proyectos/${id}/demo/siguiente`, json("POST")),
   crear: (nombre: string) => pedir<Detalle>("/proyectos", json("POST", { nombre })),
   proyecto: (id: string) => pedir<Detalle>(`/proyectos/${id}`),
   actividad: (id: string) => pedir<TrabajoAgente[]>(`/proyectos/${id}/actividad`),

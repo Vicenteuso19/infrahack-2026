@@ -141,3 +141,8 @@ body {
   .actividad-barrido { width: 100%; opacity: .5; }
   .project-card { animation: none; }
 }
+
+/* Demo del pitch: cuenta regresiva hasta el siguiente paso */
+@keyframes demo-cuenta { from { width: 0%; } to { width: 100%; } }
+.demo-cuenta { animation-name: demo-cuenta; animation-timing-function: linear; animation-fill-mode: forwards; }
+@media (prefers-reduced-motion: reduce) { .demo-cuenta { animation: none; width: 100%; } }
