@@ -332,10 +332,20 @@ def mensaje(id: str, m: Mensaje, asincrono: bool = False):
                      "texto": "No pude leer el documento del link. Cuéntame los datos por aquí o sube el PDF."}
     if lecturas:
         respuesta["lecturas"] = lecturas
+    _ubicar_solo(p, ficha)
     p.ficha = ficha.a_dict()
     p.mensajes += [{"rol": "user", "texto": m.texto}, respuesta]
     _actualizar_contexto(p)
     return detalle(cartera.guardar(p))
+
+
+def _ubicar_solo(p: cartera.Proyecto, ficha) -> None:
+    """El agente titular ubica el terreno sin pedir confirmar cuando la dirección no deja dudas."""
+    if p.hilo:
+        return
+    punto = ubicacion.automatica(ficha, p.ubicacion)
+    if punto:
+        p.ubicacion = punto
 
 
 class Respuesta(BaseModel):
@@ -418,6 +428,7 @@ def pdf(id: str, archivo: UploadFile = File(...), asincrono: bool = False):
     else:
         respuesta = {"rol": "assistant",
                      "texto": f"{nombre} no tiene texto legible (¿es un escaneo?). Cuéntame los datos por aquí."}
+    _ubicar_solo(p, ficha)
     p.ficha = ficha.a_dict()
     p.mensajes += [{"rol": "user", "texto": f"📄 Subí {nombre}"}, respuesta]
     _actualizar_contexto(p)

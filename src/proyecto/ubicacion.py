@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import sqlite3
 import time
 import unicodedata
@@ -18,9 +19,18 @@ from pathlib import Path
 import requests
 
 RAIZ = Path(__file__).resolve().parents[2]
-LIMITES = RAIZ / "web" / "src" / "data" / "comunas-piloto.json"
+LIMITES = RAIZ / "web" / "src" / "data" / "comunas-rm.json"
 CACHE = RAIZ / "data" / "geocodificacion.sqlite"
-NOMBRES = {13101: "Santiago", 13120: "Ñuñoa", 13110: "La Florida", 13124: "Pudahuel"}
+# Las 52 comunas de la Región Metropolitana; el archivo de límites (INE) trae los nombres en mayúsculas y sin tilde.
+COMUNAS_RM = (
+    "Santiago", "Cerrillos", "Cerro Navia", "Conchalí", "El Bosque", "Estación Central", "Huechuraba",
+    "Independencia", "La Cisterna", "La Florida", "La Granja", "La Pintana", "La Reina", "Las Condes",
+    "Lo Barnechea", "Lo Espejo", "Lo Prado", "Macul", "Maipú", "Ñuñoa", "Pedro Aguirre Cerda",
+    "Peñalolén", "Providencia", "Pudahuel", "Quilicura", "Quinta Normal", "Recoleta", "Renca",
+    "San Joaquín", "San Miguel", "San Ramón", "Vitacura", "Puente Alto", "Pirque", "San José de Maipo",
+    "Colina", "Lampa", "Tiltil", "San Bernardo", "Buin", "Calera de Tango", "Paine", "Melipilla",
+    "Alhué", "Curacaví", "María Pinto", "San Pedro", "Talagante", "El Monte", "Isla de Maipo",
+    "Padre Hurtado", "Peñaflor")
 FUENTE = "https://nominatim.openstreetmap.org/"
 AGENTE = "InfraHack2026/1.0 (+https://github.com/Vicenteuso19/infrahack-2026; project location pilot)"
 
@@ -32,15 +42,16 @@ def plano(texto: str) -> str:
 @lru_cache(maxsize=1)
 def comunas() -> dict:
     datos = json.loads(LIMITES.read_text(encoding="utf-8"))
+    oficiales = {plano(n): n for n in COMUNAS_RM}
     for f in datos["features"]:
-        f["properties"] = {"codigo": f["properties"]["cut"], "comuna": NOMBRES[f["properties"]["cut"]]}
+        f["properties"] = {"codigo": f["properties"]["cut"], "comuna": oficiales[plano(f["properties"]["comuna"])]}
     return datos
 
 
 def comuna(nombre: str) -> dict:
     f = next((f for f in comunas()["features"] if plano(f["properties"]["comuna"]) == plano(nombre)), None)
     if not f:
-        raise ValueError("El piloto cubre Santiago, Ñuñoa, La Florida y Pudahuel.")
+        raise ValueError("Elige una de las 52 comunas de la Región Metropolitana.")
     return f
 
 
@@ -125,12 +136,45 @@ def nueva(direccion: str, nombre: str, lat: float, lon: float, origen: str) -> d
         raise ValueError("Completa la dirección o referencia del terreno (4 a 200 caracteres).")
     oficial = comuna(nombre)["properties"]["comuna"]
     if not contiene(oficial, lat, lon):
-        raise ValueError("El punto está fuera de la comuna seleccionada según el límite referencial del piloto.")
-    if origen not in {"busqueda", "mapa", "manual"}:
+        raise ValueError("El punto está fuera de la comuna seleccionada según el límite referencial de la comuna.")
+    if origen not in {"busqueda", "mapa", "manual", "agente"}:
         raise ValueError("Origen de ubicación inválido.")
     return {"direccion": direccion.strip(), "comuna": oficial, "lat": lat, "lon": lon, "origen": origen,
-            "fuente": FUENTE if origen == "busqueda" else "Punto confirmado por el usuario",
+            "fuente": FUENTE if origen in {"busqueda", "agente"} else "Punto confirmado por el usuario",
             "confirmado_en": datetime.now(timezone.utc).isoformat()}
+
+
+def _numeros(texto: str) -> list[str]:
+    return re.findall(r"\d+", texto)
+
+
+def automatica(ficha, actual: dict | None, buscar_=None) -> dict | None:
+    """Punto que el agente titular fija solo, o None si hay que pedir confirmación.
+
+    Solo cuando la dirección y la comuna de la ficha no están en conflicto, no hay ya un punto vigente
+    (uno puesto por el usuario nunca se pisa) y la búsqueda devuelve un único resultado dentro de la
+    comuna, con número de calle y el mismo número que escribió el usuario. Con varios resultados, una
+    referencia aproximada o un servicio caído, no decide: queda para que el usuario lo confirme.
+    """
+    direccion, nombre = ficha.valor("direccion"), ficha.valor("comuna")
+    if not direccion or not nombre or any(ficha.datos[c].alternativas for c in ("direccion", "comuna")):
+        return None
+    if actual and publico(ficha, actual)["vigente"]:
+        return None
+    try:
+        resultados = (buscar_ or buscar)(str(direccion), str(nombre))["resultados"]
+    except (ConnectionError, ValueError):
+        return None
+    if len(resultados) != 1 or resultados[0]["precision"] != "Dirección con número":
+        return None
+    r = resultados[0]
+    pedido = _numeros(str(direccion))
+    if pedido and pedido[0] not in _numeros(r["nombre"]):
+        return None
+    try:
+        return nueva(str(direccion), str(nombre), r["lat"], r["lon"], "agente")
+    except ValueError:
+        return None
 
 
 def publico(ficha, dato: dict | None) -> dict | None:
