@@ -12,13 +12,13 @@ See: .planning/PROJECT.md (updated 2026-12-06)
 Phase: 0 (Información real) en curso; fase 1 (bases) en pausa por la hackatón
 Plan: 00-TAREAS.md (3 bloques: proyectos reales, reglas y plazos, requisitos por organismo)
 Status: In progress
-Last activity: 2026-12-06 — Integrados los tres bloques: proyectos de Vicenteuso19, reglas de Ainsdev y formularios de Alonsito1911. Bloque 1 alcanza cinco proyectos y seis PDF técnicos; se añadió la RCA favorable de la modificación de Monjitas. La fase 0 conserva pendientes de validación y conciliación entre fuentes.
+Last activity: 2026-12-06 — Integrados los tres bloques: proyectos de Vicenteuso19, reglas de Ainsdev y formularios de Alonsito1911. Bloque 1 alcanza cinco proyectos y nueve PDF técnicos; Firecrawl permitió recuperar pertinencia de Vicuña Mackenna, acta CMN y resolución PAC Santa Gema. La fase 0 conserva pendientes de validación y conciliación entre fuentes.
 
 ## Hecho
 
 - Paso 1 (ficha del proyecto): `app/app.py`, `src/proyecto/{ficha,extraccion,organismos}.py`, `tests/test_paso1.py`. Ver `docs/paso1.md`.
 - Bloque 2 de fase 0 (Ainsdev): evidencia normativa en `docs/fuentes_reales.md` y `docs/fuentes/reglas/`; reglas y dependencias corregidas en documentación, con dudas explícitas. Sin cambios de código del producto.
-- Bloque 1 de fase 0 (Vicenteuso19): cinco proyectos reales RM, seis extractos PDF con texto y cronologías con evidencia en `docs/fuentes_reales.md`. Meta mínima cumplida; estado actual y zona típica de cada caso siguen por verificar.
+- Bloque 1 de fase 0 (Vicenteuso19): cinco proyectos reales RM, nueve extractos PDF con texto y cronologías con evidencia en `docs/fuentes_reales.md`. Meta mínima cumplida; estado actual y zona típica de cada caso siguen por verificar. Se agregan pruebas para distinguir PAC, pertinencia y pronunciamiento CMN de una RCA o una autorización general.
 - Bloque 3 de fase 0 (Alonsito1911): catálogo de requisitos y canales, con formularios oficiales en `docs/fuentes/formularios/`, integrado desde el commit `5f6716c`.
 
 ## Siguiente
