@@ -29,7 +29,8 @@ Last activity: 2026-12-06 — Grafo desde plantilla JSON, orquestador LangGraph,
 3. Si cambia un dato después de confirmar, marcar para revisión los nodos que lo usaban (CORE-09).
 4. Nodo revisor de cálculo estructural (OGUC 5.1.25) y tasas IMIV completas.
 5. Fase 0: conciliar diferencias entre bloques 2 y 3 sobre hitos de RCA/CMN y tasas IMIV; dudas sin prueba fuera de decisiones automáticas.
-6. Pitch: guion, respuestas en caché y datos de respaldo sin red.
+6. Propuesta (después del paso 1): mapa con MapLibre. A) puntos de la cartera y predio en la vista del proyecto, con coordenadas fijas; B) polígono de zona típica del CMN y si el predio cae dentro (apoya el paso 2).
+7. Pitch: guion, respuestas en caché y datos de respaldo sin red.
 
 ## Cómo correr la demo
 
