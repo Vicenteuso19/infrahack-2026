@@ -49,11 +49,16 @@ class TerritorioError(Exception):
     pass
 
 
+def _abrir(pedido: urllib.request.Request, timeout: float):
+    """Única salida a la red del módulo (las pruebas la reemplazan)."""
+    return urllib.request.urlopen(pedido, timeout=timeout)
+
+
 def _http(url: str, params: dict) -> dict:
     consulta = urllib.parse.urlencode({**params, "f": "json"})
     pedido = urllib.request.Request(f"{url}?{consulta}", headers={"User-Agent": "mapa-de-tramites"})
     try:
-        with urllib.request.urlopen(pedido, timeout=20) as r:
+        with _abrir(pedido, 20) as r:
             datos = json.load(r)
     except (OSError, ValueError) as error:
         raise TerritorioError(f"No se pudo consultar {url}: {error}") from error
@@ -86,6 +91,7 @@ class Terreno:
     avisos: list[str] = field(default_factory=list)
     confiable: bool = True  # False si la dirección no calza con la comuna
     consultado: str = field(default_factory=lambda: datetime.now(timezone.utc).date().isoformat())
+    zona: dict | None = None  # atributos crudos de la zona PRC (ZONA, NOM, UPERM...)
 
     def capa(self, clave: str) -> Capa | None:
         return next((c for c in self.resultados if c.clave == clave), None)
@@ -93,7 +99,13 @@ class Terreno:
     def a_dict(self) -> dict:
         return {"punto": vars(self.punto) if self.punto else None, "radio_m": round(self.radio_m),
                 "confiable": self.confiable, "consultado": self.consultado, "avisos": self.avisos,
-                "resultados": [vars(c) for c in self.resultados]}
+                "resultados": [vars(c) for c in self.resultados], "zona": self.zona}
+
+    @classmethod
+    def desde_dict(cls, d: dict) -> "Terreno":
+        return cls(Punto(**d["punto"]) if d.get("punto") else None, d.get("radio_m", RADIO_MINIMO),
+                   [Capa(**c) for c in d.get("resultados", [])], list(d.get("avisos", [])),
+                   d.get("confiable", True), d.get("consultado", ""), d.get("zona"))
 
 
 # ---------------------------------------------------------------- consultas
@@ -137,8 +149,18 @@ def capa_prc(comuna: str, http: Transporte = _http) -> str | None:
 
 
 def consultar(direccion: str, comuna: str, superficie_terreno_m2: float | None = None,
-              http: Transporte = _http) -> Terreno:
-    candidatos = ubicar(direccion, http)
+              http: Transporte = _http, punto: Punto | None = None,
+              en_comuna: Callable[[float, float], bool] | None = None) -> Terreno:
+    """punto: ubicación ya confirmada del proyecto (no se geocodifica).
+    en_comuna(lat, lon): descarta candidatos fuera del límite de la comuna; la caja de la RM sola deja
+    pasar, por ejemplo, «Matta 520» en Viña del Mar."""
+    confirmado = punto is not None
+    if confirmado:
+        candidatos = [punto]
+    else:
+        candidatos = ubicar(direccion, http)
+        if en_comuna is not None:
+            candidatos = [c for c in candidatos if en_comuna(c.lat, c.lon)]
     if not candidatos:
         t = Terreno(None, radio(superficie_terreno_m2), confiable=False)
         t.avisos.append(f"El geocodificador de MINVU no encontró «{direccion}» en la Región Metropolitana.")
@@ -155,13 +177,18 @@ def consultar(direccion: str, comuna: str, superficie_terreno_m2: float | None =
             if zonas:
                 punto, zona = c, zonas[0]
                 break
-    t = Terreno(punto, radio(superficie_terreno_m2))
-    if punto.puntaje < PUNTAJE_MINIMO:
+    t = Terreno(punto, radio(superficie_terreno_m2), zona=zona)
+    if confirmado:
+        pass  # el punto lo confirmó el usuario o el agente con una dirección sin dudas
+    elif punto.puntaje < PUNTAJE_MINIMO:
         t.confiable = False
         t.avisos.append(f"La dirección encontrada («{punto.encontrada}», puntaje {punto.puntaje:.0f}) "
                         "puede no ser la del proyecto.")
     if prc is None:
         t.avisos.append(f"No hay capa PRC de {comuna} en GeoIDE: no se pudo confirmar la comuna ni la zona.")
+    elif zona is None and confirmado:
+        t.avisos.append(f"No hay zona del PRC de {comuna} a menos de {RADIO_ZONA} m del punto: "
+                        "revisa la zona en el certificado de informaciones previas.")
     elif zona is None:
         t.confiable = False
         t.avisos.append(f"Ninguna ubicación de «{direccion}» cae en el PRC de {comuna}: "
@@ -213,6 +240,36 @@ def consultar(direccion: str, comuna: str, superficie_terreno_m2: float | None =
     if any(c.clave == "riesgo" for c in t.resultados):
         t.avisos.append("El predio está en o junto a un área de riesgo del PRMS: puede exigir estudio fundado.")
     return t
+
+
+# ---------------------------------------------------------------- uso de suelo
+# Palabras que, en los usos permitidos de la capa PRC, cubren cada destino de la ficha.
+_USOS = {
+    "residencial": ("residencial", "vivienda", "habitacional"),
+    "mixto": ("residencial", "vivienda", "habitacional"),
+    "oficinas": ("oficina", "equipamiento", "servicio"),
+    "comercial": ("comercio", "comercial", "equipamiento"),
+}
+
+
+def uso_no_calza(uso: Any, zona: dict | None, comuna: str = "") -> str | None:
+    """Aviso si el destino del proyecto no aparece entre los usos permitidos de la zona PRC.
+
+    Es una alerta temprana, no un rechazo: la capa resume la ordenanza y puede estar desactualizada.
+    Si la capa remite a la ordenanza («según art. …») o no trae usos, no se opina.
+    """
+    if not zona or not isinstance(uso, str) or uso not in _USOS:
+        return None
+    permitidos = _clave(str(zona.get("UPERM") or ""))
+    # «Según art. 2.3 de la Ordenanza», «Revisar ordenaza local» (sic): la capa no trae los usos
+    if not permitidos or any(p in permitidos for p in ("segun", "ordenan", "ordenaz", "revisar")):
+        return None
+    if any(p in permitidos for p in _USOS[uso]):
+        return None
+    nombre = zona.get("NOM") or f"Zona {zona.get('ZONA')}"
+    return (f"El destino {uso} no aparece entre los usos permitidos de la {nombre}"
+            f"{' del PRC de ' + comuna if comuna else ''} («{zona.get('UPERM')}»). "
+            "Revísalo con el certificado de informaciones previas antes de seguir.")
 
 
 # ---------------------------------------------------------------- ficha

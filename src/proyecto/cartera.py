@@ -35,6 +35,7 @@ class Proyecto:
     documentos: list = field(default_factory=list)  # PDF subidos o recibidos (ver documentos.py)
     observaciones: list = field(default_factory=list)  # puntos que pide cada organismo (ver observaciones.py)
     investigaciones: dict = field(default_factory=dict)  # último informe real por trámite
+    terreno: dict | None = None  # última revisión de las capas públicas (territorio.py), como evidencia
     pospuestos: list = field(default_factory=list)  # datos que el usuario aún no tiene: no se vuelven a preguntar
     actualizado: str = ""
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 import os
+from typing import Callable
 
 from .extraccion import Extraido, Fragmento, extraer, llm_configurado
 from .ficha import CAMPOS, Ficha, convertir
@@ -34,7 +35,8 @@ def mostrar(valor) -> str:
 
 def responder(ficha: Ficha, fragmentos: list[Fragmento], mensaje: str | None = None,
               historial: list[dict] | None = None, directos: list[Extraido] | None = None,
-              confirmada: bool = False, contexto: dict | None = None, pospuestos: list[str] | None = None) -> dict:
+              confirmada: bool = False, contexto: dict | None = None, pospuestos: list[str] | None = None,
+              terreno: Callable[[Ficha], dict] | None = None) -> dict:
     """Registra lo extraído en la ficha y devuelve el mensaje del agente titular.
 
     mensaje: lo que escribió el usuario (o una descripción, si subió un PDF).
@@ -43,6 +45,9 @@ def responder(ficha: Ficha, fragmentos: list[Fragmento], mensaje: str | None = N
     confirmada: con la ficha confirmada y el grafo oficial solo se completan datos vacíos que no
     cambian qué trámites aplican; lo demás vuelve en «no_aplicados» y el agente lo explica.
     contexto: estado de los trámites y observaciones, para responder preguntas sobre el avance.
+    terreno(ficha): revisa las capas públicas con la ficha ya actualizada; devuelve
+    {"extraidos": [Extraido], "resumen": dict | None}. Corre antes de armar las preguntas, para no
+    preguntar lo que el mapa ya respondió.
     Devuelve {"rol", "texto", "anotados", "deducidos", "tramites", "preguntas", "conflictos", "meta"}.
     """
     antes = {t["id"]: t["aplica"] for t in _tramites(ficha)}
@@ -60,6 +65,8 @@ def responder(ficha: Ficha, fragmentos: list[Fragmento], mensaje: str | None = N
     anotados = [e for e in extraidos if ficha.registrar(e.campo, e.valor, e.fuente, e.cita)]
     if confirmada:
         ficha.confirmada = True  # completar un dato vacío no deshace la confirmación
+    revision = terreno(ficha) if terreno and not confirmada else {}
+    anotados += [e for e in revision.get("extraidos", []) if ficha.registrar(e.campo, e.valor, e.fuente, e.cita)]
     deduc = deducidos(ficha)
     nuevos = {e.campo for e in anotados}
     avisar = [k for k in deduc if (k == "flujo_hora_punta_veh" and "viviendas" in nuevos)
@@ -97,6 +104,7 @@ def responder(ficha: Ficha, fragmentos: list[Fragmento], mensaje: str | None = N
         "ficha_completa": bool(ficha.datos) and not preguntas and not ficha.conflictos() and not confirmada,
         "ficha_confirmada": confirmada,
         "aviso_plantilla": _aviso_plantilla(ficha),
+        "terreno_revisado": revision.get("resumen"),
         "dato_pospuesto": CAMPOS[pendiente].etiqueta if intencion in ("no", "insiste") else None,
         "datos_no_aplicados": no_aplicados,
         **({"avance": contexto} if contexto else {}),
@@ -304,6 +312,9 @@ Qué decir:
 - Si hay "dato_pospuesto", di que lo dejas pendiente y que no lo vuelves a preguntar (se completa después en la
   ficha o escribiéndolo). Si el usuario preguntó para qué sirve, explícalo en una frase antes.
 - Si hay "aviso_plantilla", dilo en una frase: los trámites salen de una plantilla residencial.
+- Si hay "terreno_revisado", di en una frase que revisaste el terreno en los mapas oficiales y lo
+  principal: si está en zona típica (con su nombre) y la zona del plan regulador. Si trae "avisos",
+  menciona el más importante (sobre todo si el destino no calza con los usos permitidos).
 - Si "ficha_confirmada" es verdadero, los trámites ya están en curso: no invites a confirmar. Solo se
   anotan datos que faltaban. Si hay "datos_no_aplicados", di cuáles no anotaste, con su valor confirmado
   y el motivo, en pocas palabras. Si preguntan por el avance, responde con "avance" (estado de cada
@@ -342,6 +353,13 @@ def _texto_fijo(h: dict) -> str:
                       "lo puedes completar después en la ficha o escribiéndomelo.")
     if h.get("aviso_plantilla"):
         lineas.append(h["aviso_plantilla"])
+    if h.get("terreno_revisado"):
+        r = h["terreno_revisado"]
+        partes = [r["zona_tipica"]] if r.get("zona_tipica") else []
+        if r.get("zona_prc"):
+            partes.append(f"zona del plan regulador: {r['zona_prc']}")
+        lineas.append("Revisé el terreno en los mapas oficiales" + (f" ({'; '.join(partes)})." if partes else "."))
+        lineas += r.get("avisos", [])[:1]
     for n in h.get("datos_no_aplicados", []):
         lineas.append(f"No anoté {n['dato']} = {n['valor']}"
                       + (f" (la ficha confirmada dice {n['confirmado']})" if n["confirmado"] else "")

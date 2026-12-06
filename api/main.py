@@ -22,7 +22,7 @@ sys.path.insert(0, str(RAIZ / "src"))
 load_dotenv(RAIZ / ".env")
 
 from croma_infra import CromaError  # noqa: E402
-from proyecto import actividad, carpeta, cartera, documentos, enlaces, especialistas, motor, observaciones, predio, ubicacion, voz  # noqa: E402
+from proyecto import actividad, carpeta, cartera, documentos, enlaces, especialistas, motor, observaciones, predio, territorio, ubicacion, voz  # noqa: E402
 from proyecto.extraccion import Extraido, Fragmento, leer_pdf, llm_configurado  # noqa: E402
 from proyecto.ficha import CAMPOS, FUENTE_ARQUITECTO, PRIORIDAD, convertir  # noqa: E402
 from proyecto.organismos import deducidos  # noqa: E402
@@ -168,6 +168,7 @@ def detalle(p: cartera.Proyecto) -> dict:
             "conflictos": ficha.conflictos(), "mensajes": p.mensajes, "llm": llm_configurado(),
             "predio": predio.contraste(ficha, p.predio), "croma": predio.croma_configurado(),
             "ubicacion": ubicacion.publico(ficha, p.ubicacion),
+            "terreno": {k: v for k, v in p.terreno.items() if k != "clave"} if p.terreno else None,
             "firecrawl": enlaces.firecrawl_configurado(),
             "aviso": aviso, "resumen": cartera.resumen(p), "grafo": observaciones.anotar(vista, p.observaciones, ficha),
             "documentos": [documentos.publico(p.id, d) for d in p.documentos],
@@ -254,6 +255,8 @@ def guardar_ubicacion(id: str, u: PuntoUbicacion):
         if (motor.aplicables(ficha), motor.indecisos(ficha)) != antes:
             raise HTTPException(409, "La ubicación propuesta cambia qué trámites aplican. Revisa la ficha antes de continuar.")
     p.ubicacion = punto
+    for e in _revisar_terreno(p, ficha, avisar=False).get("extraidos", []):  # con el punto confirmado, el mapa decide
+        ficha.registrar(e.campo, e.valor, e.fuente, e.cita)
     p.ficha = ficha.a_dict()
     return detalle(cartera.guardar(p))
 
@@ -338,6 +341,7 @@ def _modo_chat(p: cartera.Proyecto) -> dict:
     contexto = {"investigaciones": informes, "documentos_revisados": documentos_revisados}
     base = {"pospuestos": p.pospuestos}
     if not p.hilo:
+        base["terreno"] = lambda ficha: _revisar_terreno(p, ficha)
         return {**base, "contexto": contexto} if informes or documentos_revisados else base
     vista = motor.vista(p.f, p.orquestador())
     avance = [{"tramite": n["nombre"], "organismo": n["organismo"], "estado": n["estado"],
@@ -378,6 +382,59 @@ def _ubicar_solo(p: cartera.Proyecto, ficha) -> None:
     punto = ubicacion.automatica(ficha, p.ubicacion)
     if punto:
         p.ubicacion = punto
+
+
+def _revisar_terreno(p: cartera.Proyecto, ficha, avisar: bool = True) -> dict:
+    """Paso 2 de solucion.md: con la dirección, el código consulta las capas públicas (CMN, PRC,
+    hidrografía, PRMS) y anota en la ficha lo que deciden, con la capa y el decreto como fuente.
+
+    El punto es el del proyecto si está confirmado (por el usuario, o por el agente cuando la
+    dirección no deja dudas); si no, el geocodificador del MINVU, solo dentro de la comuna. La
+    consulta se repite solo si cambia la dirección, la comuna, el punto o la superficie del terreno.
+    Devuelve {"extraidos", "resumen"}; el resumen va solo la primera vez (o con un aviso nuevo).
+    avisar=False (confirmación en el mapa, sin chat): el resumen queda para el próximo mensaje.
+    """
+    direccion, comuna = ficha.valor("direccion"), ficha.valor("comuna")
+    if not direccion or not comuna or p.hilo:
+        return {}
+    try:
+        ubicacion.comuna(str(comuna))  # las capas cubren la Región Metropolitana
+    except ValueError:
+        return {}
+    _ubicar_solo(p, ficha)
+    pub = ubicacion.publico(ficha, p.ubicacion)
+    punto = (territorio.Punto(pub["lon"], pub["lat"], "punto confirmado del proyecto", 100.0)
+             if pub and pub["vigente"] else None)
+    sup = ficha.valor("superficie_terreno_m2")
+    clave = f"{ubicacion.plano(str(direccion))}|{ubicacion.plano(str(comuna))}|" \
+            f"{punto and (round(punto.lat, 5), round(punto.lon, 5))}|{sup}"
+    guardado = p.terreno or {}
+    nuevo = guardado.get("clave") != clave
+    if nuevo:
+        try:
+            t = territorio.consultar(str(direccion), str(comuna), sup, punto=punto,
+                                     en_comuna=lambda lat, lon: ubicacion.contiene(str(comuna), lat, lon))
+        except territorio.TerritorioError:
+            return {}  # sin mapas el agente pregunta como siempre
+        guardado = {**t.a_dict(), "clave": clave}
+    else:
+        t = territorio.Terreno.desde_dict(guardado)
+    extraidos = [Extraido(c.clave, c.valor, f"{c.fuente}, consultada {t.consultado}", c.cita)
+                 for c in t.resultados if t.confiable and c.clave in territorio.CAMPOS_FICHA and c.valor is not None]
+    aviso_uso = territorio.uso_no_calza(ficha.valor("uso"), t.zona, str(comuna)) if t.confiable else None
+    resumen = None
+    if nuevo or not guardado.get("avisado", True) or (aviso_uso and aviso_uso != guardado.get("aviso_uso")):
+        zt = t.capa("zona_tipica")
+        resumen = {
+            "zona_tipica": (f"en zona típica: {zt.cita}" if zt and zt.valor is True
+                            else "fuera de zona típica" if zt and zt.valor is False else None) if t.confiable else None,
+            "zona_prc": (f"{t.zona.get('NOM') or t.zona.get('ZONA')}; usos permitidos: {t.zona.get('UPERM') or 'sin dato'}"
+                         if t.zona and t.confiable else None),
+            "avisos": ([aviso_uso] if aviso_uso else []) + t.avisos,
+        }
+    p.terreno = {**guardado, "aviso_uso": aviso_uso,
+                 "avisado": avisar or (guardado.get("avisado", True) and resumen is None)}
+    return {"extraidos": extraidos, "resumen": resumen if avisar else None}
 
 
 def _posponer(p: cartera.Proyecto, clave: str | None) -> None:

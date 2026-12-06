@@ -1,4 +1,5 @@
 """Aísla los datos de las pruebas: nunca tocan data/proyectos ni data/orquestador.sqlite."""
+import os
 from pathlib import Path
 import sys
 
@@ -30,6 +31,11 @@ def datos(tmp_path, monkeypatch):
     def sin_red(*args, **kwargs):
         raise requests.ConnectionError("sin red en las pruebas")
     monkeypatch.setattr("proyecto.ubicacion.requests.get", sin_red)
+
+    def sin_mapas(*args, **kwargs):
+        raise OSError("sin red en las pruebas")
+    if not os.getenv("TERRITORIO_EN_VIVO"):  # la prueba en vivo de las capas se corre aparte
+        monkeypatch.setattr("proyecto.territorio._abrir", sin_mapas)
     motor._checkpointer.cache_clear()
     motor._app.cache_clear()
     yield tmp_path
