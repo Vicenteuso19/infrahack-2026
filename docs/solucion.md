@@ -61,11 +61,11 @@ Con la dirección (o un punto marcado en el mapa), el sistema consulta por API l
 
 ### Paso 3. Las reglas deciden qué trámites aplican
 Código determinístico, no IA. Cada trámite muestra si aplica, la regla y el dato que la activó.
-- **SEA** (verificado): proyecto inmobiliario en zona saturada con ≥ 300 viviendas, o ≥ 1.000 estacionamientos, o ≥ 7 ha. Toda la Región Metropolitana es zona saturada (verificado).
-- **IMIV** (verificado): desde 20 veh/h o 40 viajes/h en hora punta; básico, intermedio o mayor según el flujo. El flujo se calcula como viviendas × tasa oficial según el tamaño de vivienda. **El demo hoy usa tasas de ejemplo.**
+- **SEA** (verificado, DS 40 art. 3 h.1): en zona latente/saturada, aplica si se cumple alguno de los supuestos h.1.1–h.1.4: extensión urbana/rural con sistemas sanitarios propios; incorporación de vías expresas/troncales al dominio público; ≥300 viviendas o ≥7 ha; edificios de uso público con ≥5.000 personas o ≥1.000 estacionamientos. El último umbral no se aplica indiscriminadamente a viviendas. Toda la RM está declarada saturada por MP2,5 (DS 67/2014). Un resultado negativo de h.1 no descarta otras causales SEIA ni decide DIA/EIA. Evidencia: [bloque 2](fuentes_reales.md#2-reglas-y-plazos).
+- **IMIV** (DS30 art.1.2.6): exento solo si transporte privado <20 veh/h **y** otros modos <40 viajes/h. Básico:20–80/40–160; intermedio:>80–250/>160–500; mayor:>250/>500 (privado/otros); si difieren, categoría mayor. Flujo suma entrada/salida del período crítico. Las tasas dependen de casa/departamento, superficie promedio, período, sentido y modo. **Las tablas oficiales están localizadas, pero sus valores numéricos y vigencia integral siguen por verificar; no afirmar un cálculo real usando tasas de ejemplo.** Primera revisión:45 días corridos básico,60 intermedio/mayor (DS30 arts.4.2.1 y4.3.1); no duración total garantizada. Ver [evidencia IMIV](fuentes/reglas/imiv.md).
 - **CMN:** si el terreno está en zona típica (verificado que existe la autorización).
-- **Factibilidad sanitaria:** se exige para el permiso (artículo exacto por verificar).
-- **DGA** si toca un cauce; **SERVIU** si abre o modifica vías.
+- **Factibilidad sanitaria:** para obra nueva, OGUC art. 5.1.6 N°6; sin empresa sanitaria se admite proyecto aprobado por la autoridad respectiva. La factibilidad precede la elaboración del proyecto sanitario (RIDAA art. 13).
+- **DGA:** la intersección con una capa de cauces solo alerta para revisión; la intervención y su exigencia legal están por verificar. **SERVIU:** revisar cuando existan obras de pavimentación/urbanización; aplicación y fundamento del caso deben confirmarse.
 
 ### Paso 4. Arrancan los trámites y los agentes preparan cada carpeta
 1. Primero el **CIP**, porque fija las reglas del terreno y alimenta a los demás trámites. Que se pida por DOM en Línea en Providencia, y su plazo, están por verificar.
@@ -83,20 +83,20 @@ Cada respuesta que llega al buzón (o que el arquitecto sube) pasa por la misma 
 Si es una observación, la IA la convierte en tareas y la pelota vuelve al arquitecto. El código cuenta los días hábiles de cada organismo; por ejemplo, el CMN resuelve en un máximo de 60 días (verificado).
 
 ### Paso 6. Se arma el expediente final y se ingresa el permiso a la DOM
-Cuando todas las autorizaciones están aprobadas, el sistema arma el expediente del permiso (CIP, autorizaciones, ficha) y el arquitecto agrega lo que solo él tiene (planos, memorias, documentos firmados). Las reglas revisan completitud, consistencia y vigencia. Opcionalmente pasa por Revi (simulado en el demo). El arquitecto lo ingresa en **DOM en Línea** con su ClaveÚnica (verificado). La pelota pasa a la DOM.
+El sistema arma el expediente del permiso con CIP vigente, factibilidad, ficha y antecedentes sectoriales que correspondan al hito. Para IMIV se distingue comprobante de ingreso/exención de aprobación: mayor antes del otorgamiento, básico/intermedio antes de recepción. La RCA favorable es previa a ejecución y se exige para recepción; no es un bloqueo general previo al permiso por Ley 19.300 art. 25 bis. La autorización CMN es previa a intervenir; su hito documental DOM queda por verificar. El aporte se calcula en el permiso y su pago en dinero se acredita antes de recepción. El arquitecto agrega planos, memorias y documentos firmados. Las reglas revisan completitud, consistencia y vigencia. Opcionalmente pasa por Revi (simulado en el demo). El arquitecto lo ingresa en **DOM en Línea** con su ClaveÚnica (verificado). La pelota pasa a la DOM.
 
 ### Paso 7. La DOM revisa
-Plazos de la **Ley 21.826**, vigente desde el 24 de junio de 2026 (verificado):
-- **Admisibilidad: 5 días hábiles.** Si la DOM no la declara inadmisible en ese plazo, queda acogida a trámite.
-- **Revisión: 25 días hábiles**, o 15 con informe favorable de revisor independiente.
+Plazos de la **Ley 21.826 / LGUC art. 118**, aplicables a solicitudes posteriores a su vigencia del 24 de junio de 2026 (verificado; [evidencia DOM](fuentes/reglas/dom_dependencias.md)):
+- **Admisibilidad: primeros 5 días hábiles, incluidos en el total.** Si la DOM no la declara inadmisible en ese plazo, queda acogida a trámite.
+- **Revisión general: 25 días hábiles**, o 15 con informe favorable de revisor independiente. Con carga de ocupación ≥1.000 personas: 50 o 30, respectivamente. Obras menores/fusión: 15. No sumar automáticamente 5 al plazo de revisión.
 
 La DOM verifica completitud y cumplimiento de normas urbanísticas (con la Ley 21.718 responde solo por esas normas y los documentos presentados, verificado). Luego redacta un acta de observaciones, una resolución de aprobación o un oficio de rechazo. DOM en Línea manda el PDF por correo (verificado), así que llega solo al buzón:
 - **Observación:** la IA la convierte en tareas, avisa si afecta a otro trámite ya aprobado y la pelota vuelve al arquitecto, que responde por DOM en Línea (verificado; a veces se pide además papel firmado).
 - **Aprobación:** el nodo queda verde y se desbloquea el paso 8.
-- **Por verificar:** si el plazo de la DOM se detiene durante las observaciones y qué pasa si vencen los 25 días.
+- **Observaciones:** el solicitante dispone de 60 días corridos para subsanar. **Por verificar:** cómputo operativo de la segunda revisión bajo el art. 118 reformado; no automatizar pausa/reinicio sin resolverlo. Vencido el plazo de la DOM, el interesado puede hacer valer silencio negativo; no hay aprobación automática del permiso.
 
 ### Paso 8. Obra y recepción final
-Con el permiso aprobado se desbloquean el **proyecto sanitario** y la **declaración eléctrica TE1** (SEC, por e-Declarador, verificado). Cuando están listos, el sistema arma el expediente de **recepción final**, el arquitecto lo ingresa y la DOM verifica que se construyó lo autorizado. **Por verificar:** la lista de antecedentes y el plazo de la recepción final.
+El **proyecto sanitario** puede prepararse desde la factibilidad: no se verificó un permiso DOM previo universal para diseñarlo ni para tramitar SERVIU. Antes de ejecutar se requieren el permiso y las autorizaciones aplicables, incluida RCA favorable cuando corresponda. Para **recepción final**, el expediente incorpora certificados sanitarios, declaración eléctrica con constancia SEC (**TE1**, e-Declarador), antecedentes de urbanización cuando corresponda y aporte cumplido según modalidad (OGUC arts. 5.2.6 y 5.9.2). El arquitecto lo ingresa y la DOM verifica que se construyó lo autorizado. La recepción también se rige por LGUC art. 118 (art. 144). **Por verificar:** catálogo exhaustivo de antecedentes y particularidades del proyecto.
 
 ## 6. Qué decide el código y qué hace la IA
 
@@ -139,7 +139,7 @@ Verificado el 5 de diciembre de 2026:
 ## 8. Qué le ofrecemos a la DOM
 
 1. **Expedientes completos y verificados**, con un sello de completitud: cada antecedente con su PDF, organismo, mismo terreno y vigencia.
-2. **Bandeja con semáforo de plazos** de la Ley 21.826 (5 y 25 días hábiles).
+2. **Bandeja con semáforo de plazos** de la Ley 21.826, distinguiendo admisibilidad incluida y plazo aplicable al tipo de solicitud y revisión (ver paso 7).
 3. **Qué cambió entre rondas:** observación por observación, qué documento se corrigió.
 4. **Cuadro normativo pre-armado:** cada norma del terreno contra el dato del proyecto, marcado "cumple" o "revisar". El revisor decide. Se presenta como algo que **alimenta a Revi**, no como competencia.
 5. **Alertas cruzadas:** si una observación obliga a cambiar algo que ya aprobó otro organismo.
@@ -157,11 +157,11 @@ En el piloto solo le pedimos a la DOM que mire la vista del expediente y, si qui
 | No hay APIs de los organismos | Buzón del proyecto + carga manual; SUPER a futuro |
 | Canales de SERVIU, proyecto sanitario y factibilidad sin verificar | Simulados y marcados en el demo |
 | Revi sin API pública | Simulado en el demo; no afirmamos cómo funciona por dentro |
-| Tasas del IMIV en el demo son de ejemplo | Cargar las del reglamento o mostrar solo el umbral |
+| Tasas IMIV oficiales localizadas pero valores/vigencia integral por verificar | No calcular flujo real ni declarar exención con tasas de ejemplo; mostrar umbral y pendiente hasta transcribir y contrastar tablas oficiales |
 | Si una regla se equivoca, el arquitecto descubre tarde un trámite | Cada decisión muestra regla y fuente, y el arquitecto confirma; el mensaje es "te ayudamos a revisar", no "te garantizamos" |
 | No sabemos cómo coordinan hoy las inmobiliarias (por verificar) | Preguntar a un mentor de la CChC antes del pitch; el demo no afirma qué reemplaza |
 | La DOM tiene menos incentivo que el arquitecto | Bandeja DOM con plazos y expedientes verificados |
-| Plazos de la Ley 21.826 con observaciones y al vencer, sin confirmar | Leer la ley antes del pitch |
+| Cómputo exacto de segunda revisión con observaciones pendiente | Registrar eventos separados y mantener por verificar; el vencimiento permite hacer valer silencio negativo, no aprobar automáticamente |
 
 ## 10. Piloto
 

@@ -72,26 +72,125 @@ Estas son pruebas propuestas para implementar con los documentos; no significan 
 
 ## 2. Reglas y plazos
 
+Consulta del bloque: **2026-12-06, Ainsdev**. Una fila por fuente oficial, con alcance y dudas explícitas. El detalle se conserva en [IMIV](fuentes/reglas/imiv.md), [SEA y aporte](fuentes/reglas/sea_aporte.md) y [DOM y dependencias](fuentes/reglas/dom_dependencias.md). `Sí` acredita lectura del texto citado, no revisión jurídica de un expediente concreto. No se descargaron PDF en este bloque.
+
 | Trámite | Regla o plazo | Norma y artículo | Texto citado | Enlace | Verificado |
 |---|---|---|---|---|---|
-| IMIV | Tasas de generación de viajes por vivienda | | | | |
-| IMIV | Umbrales por categoría (básico, intermedio, mayor) | | | | |
-| SEA | Umbrales para proyectos inmobiliarios en zona saturada | DS 40, art. 3 h.1 | | | |
-| SEA | La Región Metropolitana es zona saturada | | | | |
-| Aporte | Cuándo aplica el aporte al espacio público | Ley 20.958 | | | |
-| Permiso | Plazo de la DOM y admisibilidad | Ley 21.826 / LGUC art. 116 | | | |
-| Dependencias | Qué debe existir antes del permiso | | | | |
-| Dependencias | Qué va después del permiso (SERVIU, sanitaria, TE1, recepción) | | | | |
+| IMIV | Exento solo privado<20 veh/h **y** otros<40 viajes/h. Básico:20–80/40–160; intermedio:>80–250/>160–500; mayor:>250/>500 (privado/otros). Sumar entrada/salida del período y usar categoría mayor si difieren modos. Primera revisión45 corridos básico y60 intermedio/mayor desde notificación del ingreso. | DS30/2017 MTT arts.1.2.2, 1.2.6, 4.2.1, 4.3.1 | «Tales exigencias son copulativas»; «flujo generado y el flujo atraído»; «cuarenta y cinco días corridos»; «sesenta días corridos» | [DS30 BCN](https://www.bcn.cl/leychile/navegar?idNorma=1131679) | sí (2026-12-06, Ainsdev); plazos de primera revisión, no duración total garantizada |
+| IMIV | Sustituye tasas residenciales: casa/departamento, superficie promedio, período, sentido y modo. Tablas oficiales localizadas como imágenes; no se cargan tasas numéricas sin transcripción/contraste. Modificaciones posteriores641/2021 y4865/2022 identificadas para revisar. | Resolución exenta MTT2625/2020, art.primero I N°1–2; DS30 arts.1.2.3–1.2.4 | «Reemplázase los guarismos del cuadro» | [Res.2625 BCN](https://www.bcn.cl/leychile/navegar?idNorma=1151945) | sí (2026-12-06, Ainsdev) identidad/alcance; **por verificar** valores numéricos y vigencia completa |
+| SEA | Zona latente/saturada y cualquiera de h.1.1–h.1.4. Incluye sistemas sanitarios propios en extensión/rural; nuevas vías expresas/troncales; ≥7 ha o ≥300 viviendas; edificio de uso público con ≥5.000 personas o ≥1.000 estacionamientos. Detalle y operadores en ficha. | DS 40/2012 art. 3 h, h.1.1–h.1.4 (DS 63/2014) | «y que presenten alguna de las siguientes características» | [Reglamento SEIA](https://www.bcn.cl/leychile/navegar?idNorma=1053563) | sí (2026-12-06, Ainsdev); otras causales y selección DIA/EIA no cerradas |
+| SEA | Toda la RM declarada saturada por MP2,5 de 24 horas. | DS 67/2014 MMA, art. único | «la zona geográfica que comprende la Región Metropolitana» | [Declaración RM](https://www.bcn.cl/leychile/navegar?idNorma=1069387) | sí (2026-12-06, Ainsdev) |
+| SEA | PPDA metropolitano: distinguir plan de declaración de saturación. | DS 31/2016 MMA, art. 1 y fundamentos | «ESTABLECE PLAN DE PREVENCIÓN Y DESCONTAMINACIÓN ATMOSFÉRICA PARA LA REGIÓN METROPOLITANA DE SANTIAGO» | [PPDA RM](https://www.bcn.cl/leychile/navegar?idNorma=1111283) | sí (2026-12-06, Ainsdev); texto consolidado |
+| Aporte | Densificación: cesión o aporte según densidad/destino; dinero previo a recepción o archivo art.144 bis. Beneficio de constructibilidad ajusta base de avalúo. | Ley 20.958 art.1 N°7; LGUC arts.175, 179, 182 (art.179 modificado Ley21.718) | «Los aportes se ajustarán a la densidad y al destino del proyecto»; «en forma previa a la recepción municipal del proyecto» | [LGUC BCN](https://www.bcn.cl/leychile/navegar?idNorma=13560) | sí (2026-12-06, Ainsdev); exenciones/transitorios de cada caso pendientes |
+| Aporte / dependencias | Densidad con carga OGUC4.2.4 y superficie computable; tope acumulativo44%. Obra nueva requiere CIP/factibilidad; recepción requiere certificados sanitarios, urbanización pertinente y constancia SEC. CIP no tiene vencimiento calendario universal. | OGUC arts.2.2.5 Bis–Bis D; 1.4.4; 5.1.6 N°2 y6; 5.2.6; 5.9.2 | «no podrán exceder del 44%»; «Fotocopia del Certificado de Informaciones Previas vigente»; «constancia de acuso de recibo» | [OGUC BCN](https://www.bcn.cl/leychile/navegar?idNorma=8201) | sí (2026-12-06, Ainsdev); catálogo por expediente no exhaustivo |
+| Aporte | `D=carga×10000/superficie_computable`; `P=min(D×11/2000;44)`; monto base `avalúo_terreno×P/100`, con ajustes. Permiso: modalidad, carga, porcentaje, monto y avalúo detallado. Recepción: pago o cumplimiento alternativo. | DDU447 §§2.4.7, 2.4.8.4–2.4.8.6 (pp.16,19–20); OGUC2.2.5 Bis | «Cálculo de Monto en caso de aportes.» | [DDU447 MINVU](https://www.minvu.gob.cl/wp-content/uploads/2019/06/DDU-447-Circular-Aportes-Tramitacion-permisos-12.11.20.pdf) | sí (2026-12-06, Ainsdev); circular2020 contrastada con normativa consolidada |
+| Permiso / recepción / IMIV | DOM25/15 días hábiles; carga≥1.000:50/30; menores/fusión15. Admisibilidad5 incluida. Mismo régimen para recepción. Ingreso permiso: comprobante IMIV/exención; aprobación mayor previa otorgamiento y básico/intermedio previa recepción; mitigaciones ejecutadas/caución procedente. | LGUC arts.118, 144 inc.4, 172 incs.6–8 y173; Ley21.826 | «veinticinco días hábiles»; «será requisito para la recepción de las obras»; «les resultará aplicable lo dispuesto en el artículo 118» | [LGUC MINVU, junio2026 actualizada octubre2026](https://www.minvu.gob.cl/wp-content/uploads/2020/05/Ley-General-Junio-2026-Ley-21.826-D.O.-24-06-2026_jcb-avc-21.10.2026vf.pdf) | sí (2026-12-06, Ainsdev) |
+| Permiso / observaciones | Régimen Ley21.826 para solicitudes posteriores a vigencia24-06-2026. Subsanar en60 días corridos; vencimiento DOM permite hacer valer silencio negativo, no aprobación automática. | DDU555 §§2.1, 3.1.1, 3.2.4, 3.3; LGUC116 y118 | «silencio administrativo negativo»; «a partir de la fecha de su publicación»; «sesenta (60) días corridos» | [DDU555 MINVU](https://www.minvu.gob.cl/wp-content/uploads/2019/06/DDU-555.pdf) | sí (2026-12-06, Ainsdev); **por verificar** cómputo exacto segunda revisión tras observaciones |
+| RCA | Favorable antes de ejecución cuando sujeto a SEIA; exigida por DOM para recepción, no bloqueo general previo al permiso por art.25 bis. | Ley19.300 arts.8 y25 bis | «no podrán otorgar la recepción definitiva» | [Ley19.300 BCN](https://www.bcn.cl/leychile/Navegar?idNorma=30667&idParte=8855682&idVersion=2026-11-01) | sí (2026-12-06, Ainsdev) |
+| CMN | Autorización previa a intervenir en zona típica; exigencia/hito documental DOM por verificar. | Ley17.288 art.30 N°1; art.11 para monumento histórico | «se requerirá la autorización previa del Consejo de Monumentos Nacionales» | [Ley17.288 BCN](https://www.bcn.cl/leychile/navegar?idNorma=28892&idVersion=2024-06-17) | sí para zona típica (2026-12-06, Ainsdev); hito DOM **por verificar** |
+| Sanitaria | Factibilidad antes de elaborar proyecto domiciliario. No se acreditó dependencia universal del permiso DOM para diseñarlo. | DS50/2002 MOP, RIDAA art.13 | «Previo a la elaboración de un proyecto de instalación domiciliaria» | [RIDAA BCN](https://www.bcn.cl/leychile/navegar?idNorma=207101) | sí (2026-12-06, Ainsdev) |
+| TE1 | Declaración por instalador/profesional habilitado y constancia de inscripción pertinente para recepción. | Servicio SEC TE1; OGUC5.9.2 | «Declaración de instalaciones eléctricas interiores» | [Servicios SEC](https://www.sec.cl/servicios-sec/); [e-Declarador](https://www.sec.cl/e-declarador/) | sí (2026-12-06, Ainsdev); no equivale a aprobación técnica universal |
+| SERVIU | Aprobación del proyecto previa a inspección/ejecución certificada; certificado de pavimentación al concluir. No se probó bloqueo universal por permiso DOM. | Procedimiento SERVIU RM; OGUC5.2.6 | «que cuenta con aprobación SERVIU» | [Trámites SERVIU RM](https://serviu13.metropolitana.minvu.cl/tramites/tramites.html) | sí para procedimiento (2026-12-06, Ainsdev); norma/artículo de cada intervención y hito DOM **por verificar** |
+
+Pendientes expresos: valores/vigencia integral de tasas IMIV y detalle de rondas/prórrogas; pausa/reinicio/saldo en segunda revisión DOM; hito documental CMN y DGA; fundamento específico SERVIU; otras tipologías SEIA y DIA/EIA; datos, exenciones y transitorios para aporte de cada proyecto. Estos puntos no deben convertirse en bloqueos ni aprobaciones automáticas. Las dependencias del [CSV](data/grafo_residencial.csv) diferencian ingreso, otorgamiento, ejecución y recepción mediante su condición documental; no constituyen todavía lógica ejecutable.
 
 ## 3. Requisitos y canales por organismo
 
-| Trámite | Organismo | Documentos requeridos | Quién firma | Canal | Plazo declarado | Enlace | Verificado |
+Recolectado el 2026-12-06 (Alonsito1911, con apoyo de Claude). **[V]** = leído en la fuente oficial; **[PV]** = por verificar. Los PDF están en `docs/fuentes/formularios/`.
+
+### Resumen
+
+| Trámite | Organismo | Documentos clave | Quién firma | Canal | Plazo | Momento | Verificado |
 |---|---|---|---|---|---|---|---|
-| CIP | DOM | | | | | | |
-| Permiso de edificación | DOM | | | | | | |
-| Factibilidad sanitaria | Aguas Andinas / SISS | | | | | | |
-| IMIV | SEREMITT (SEIM) | | | | | | |
-| Autorización zona típica | CMN | | | | | | |
-| DIA | SEA | | | | | | |
-| Pavimentación y aguas lluvias | SERVIU | | | | | | |
-| TE1 | SEC | | | | | | |
+| CIP | DOM | Solicitud (form. 5.1) con identificación, dirección y rol, y croquis de ubicación | Cualquier interesado | DOM en Línea (ClaveÚnica) o presencial | 7 días corridos (15 sin catastro) | Primero; alimenta a todos | V |
+| Permiso de edificación | DOM | 17 documentos del art. 5.1.6 OGUC (ver detalle) | Propietario y arquitecto; cada profesional lo suyo | DOM en Línea o presencial | 25 días hábiles (15 con revisor independiente); admisibilidad 5 | Después del CIP, factibilidad, ingreso IMIV, RCA y CMN | V |
+| Factibilidad sanitaria | Aguas Andinas (SISS regula) | Solicitud con datos del propietario, proyectista, inmueble y proyecto (consumo, UEH) | Propietario y proyectista | Web de Aguas Andinas o sucursal | 20 días hábiles (+20) | Antes del permiso | V norma; PV canal |
+| IMIV | Dir. de Tránsito (básico) o SEREMITT | Ficha resumen, esquema, CIP, área de influencia, situación actual, mitigaciones | Básico: arquitecto o consultor; intermedio y mayor: consultor inscrito | SEIM (ClaveÚnica) | Básico 45 días corridos; intermedio y mayor 60; silencio positivo | Ingreso antes del permiso; aprobación antes de la recepción (básico e intermedio, Ley 21.826) | V |
+| Autorización zona típica | CMN | Carta, memoria, CIP, planimetría (amarillo demuele, rojo construye), especificaciones | Propietario y arquitecto | Trámite digital (ClaveÚnica), correo o oficina | 60 días (declarado) | Antes del permiso | V |
+| DIA | SEA | Contenidos del art. 19 DS 40 (descripción, art. 11, PAS, ficha resumen) | Titular, como declaración jurada con firma electrónica | e-SEIA | 60 días hábiles (+30) | Antes del permiso | V |
+| Pavimentación y aguas lluvias | SERVIU RM | 21 documentos mínimos (CIP, memoria, mecánica de suelos, factibilidad de aguas lluvias, planos) | Proyectista inscrito en PAVEL | Correo a Mesa de Ayuda y plataforma PAVEL | 30 días hábiles (meta interna) | Después o en paralelo al permiso; certificado antes de la recepción | V |
+| TE1 | SEC | Memoria, planos, informe de verificación inicial, cuadro de carga, unilineal | Instalador autorizado (A/B/C/D) o profesional | e-Declarador | 10 días hábiles | Fin de obra, antes de la recepción | V |
+
+### Hallazgos que cambian el código o el grafo
+
+1. **IMIV mide dos flujos** (DS 30 art. 1.2.6): exento solo si hay menos de 20 veh/h **y** menos de 40 viajes/h en otros modos. Categorías: básico 20–80 veh/h o 40–160 viajes/h; intermedio hasta 250 / 500; mayor sobre eso. Hoy el código mira solo veh/h. [V]
+2. **Tasas oficiales para calcular el flujo** (DS 30 art. 1.2.3, Res. Ex. 2.625/2020 MTT): cuadros por tipo de vivienda y superficie promedio. Ej.: departamento ≤ 50 m² → 0,30 veh/h en punta tarde. Permite calcular viviendas × tasa como dice solucion.md. [V] Tablas: imágenes `nuevo.leychile.cl/servicios/Navegar/imagen/JPG/125043.jpg` a `125046.jpg`.
+3. **IMIV y permiso** (Ley 21.826, LGUC art. 172): al permiso le basta el **comprobante de ingreso** del IMIV (OGUC 5.1.6 n°16); para básico e intermedio la **aprobación** es requisito de la **recepción** y dura 10 años. Para el IMIV mayor, confirmar si sigue siendo requisito del permiso. [V / PV mayor]
+4. **SEA**: umbral h.1.3 = 7 ha o 300 viviendas; h.1.4 = edificios de uso público con 1.000 estacionamientos o 5.000 personas. La RM es zona saturada (DS 131/1996). Revisar la Ley 21.850 (D.O. 17-10-2026), que modificó la Ley 19.300. [V]
+5. **Revisor de cálculo estructural** obligatorio en conjuntos de viviendas de 3 o más pisos no sociales (OGUC 5.1.25). Nodo nuevo para el grafo. [V]
+6. **Antes de la recepción final** se necesitan: certificado de instalaciones sanitarias (OGUC 5.2.6), certificado de pavimentación SERVIU (3.4.1) y TE1 con acuso de recibo (5.9.2). Confirma las aristas del CSV. [V]
+7. **Plazos del artifact demo a corregir**: CMN 60 días declarados (no 20); IMIV básico 45 días corridos, intermedio y mayor 60. [V]
+
+### Detalle por trámite (catálogo para los agentes)
+
+#### CIP (DOM)
+- Base: LGUC art. 116; OGUC art. 1.4.4. [V]
+- Solicitud (form. 5.1): identificación del solicitante; dirección (calle, número, manzana, lote, rol SII); croquis de ubicación con calles y medidas aproximadas. Nada más. [V]
+- Contenido del certificado (form. 5.2): línea oficial, utilidad pública, normas urbanísticas (uso, constructibilidad, ocupación, altura, rasantes, densidad, estacionamientos), riesgos, zonas típicas y monumentos, si exige mecánica de suelos. [V]
+- Vigencia: mientras no cambie el instrumento de planificación. Costo: 1 cuota CORVI (LGUC 130 n°9). [V]
+- Fuentes: `dom_5-1_solicitud_cip.pdf`, `dom_5-2_certificado_cip.pdf`, `oguc_texto_minvu_octubre2026.pdf`.
+
+#### Permiso de edificación de obra nueva (DOM)
+- Documentos (OGUC art. 5.1.6, texto MINVU octubre 2026) [V]:
+  1. Solicitud firmada por propietario y arquitecto (lista de planos, declaración de dominio, disposiciones especiales, profesionales, revisor independiente, revisor de cálculo, anteproyecto).
+  2. CIP vigente.
+  3. Formulario INE de estadísticas de edificación.
+  4. Informe del revisor independiente, si corresponde.
+  5. Informe del revisor de cálculo estructural, si corresponde.
+  6. Certificado de factibilidad sanitaria.
+  7. Planos de arquitectura (ubicación, emplazamiento, plantas, cortes, elevaciones, cubierta, cierro).
+  8. Cuadro de superficies y carga de ocupación.
+  9. Plano de sombras (si aplica art. 2.6.11).
+  10. Proyecto de cálculo estructural.
+  11. Especificaciones técnicas (incendio, térmico; precalificación energética en residencial).
+  12. Levantamiento topográfico.
+  13. Carpeta de ascensores.
+  14. Plano y memoria de accesibilidad.
+  15. Proyecto de telecomunicaciones, si corresponde.
+  16. Comprobante de ingreso del IMIV o certificado de que no lo requiere.
+  17. Estudio de impacto urbano, si corresponde (DS 29/2026).
+- Formulario 2-3.1 agrega, si aplican: autorización CMN en zona típica, mecánica de suelos, estudio de riesgo. El PDF es de 2019: manda el art. 5.1.6. [V]
+- Plazos (LGUC 118, Ley 21.826): 25 días hábiles; 15 con revisor independiente; 50/30 si la carga de ocupación es ≥ 1.000 personas; admisibilidad 5 días hábiles; observaciones en un acta, 60 días para subsanar. [V]
+- Derechos: 1,5% del presupuesto (LGUC 130 n°2). [V]
+- Número de comunas con DOM en Línea: no encontrado. [PV]
+- Fuentes: `dom_2-3-1_solicitud_permiso_obra_nueva.pdf`, `dom_5-12_acta_observaciones.pdf`, `ley_21826_diario_oficial_2026-06-24.pdf`, `lguc_texto_minvu_junio2026.pdf`.
+
+#### Factibilidad sanitaria (Aguas Andinas / SISS)
+- Solicitud (RIDAA, DS MOP 50/2002, art. 14) [V]: propietario y proyectista (datos y firma); inmueble (dirección, croquis, arranque existente, cota); proyecto (destino, edificaciones, pisos, consumo m³/día, UEH, volumen de descarga).
+- Certificado (art. 15; DS 1199 art. 144): red, diámetro, presión, condicionantes, validez (mínimo 1 año), si exige aportes reembolsables. [V]
+- Plazo: 20 días hábiles, prorrogable 20 (DS 1199 art. 141). [V]
+- Después: proyecto de instalación domiciliaria (20 días de revisión), conexión y certificado de instalaciones (10 días), exigido para la recepción. [V]
+- Canal: web de Aguas Andinas ("Nuevos clientes > Solicitud de factibilidad") o sucursal, gratuito. [PV: sitio bloqueado]
+
+#### IMIV (SEIM, MTT)
+- Paso previo: declarar el proyecto en el SEIM con la ficha resumen; el sistema emite certificado de exención u obligatoriedad (art. 1.2.1). [V]
+- Contenido básico (art. 2.1.2): tipo de informe, ficha resumen, esquema acotado, CIP, área de influencia, situación actual, situación mitigada, etapas, garantía, anexo con planimetría. Intermedio y mayor (art. 3.1.2): además modelación, situación base y con proyecto, mitigación por modo. [V]
+- Evalúa: básico, Director de Tránsito municipal; intermedio y mayor, SEREMITT. [V]
+- Plazos (días corridos): básico 45 / observaciones 20; intermedio y mayor 60 / 30. Silencio positivo. [V]
+- No hay formulario PDF: todo en el SEIM. Fuente: `chileatiende_seim_ficha.pdf`; DS 30 en bcn.cl idNorma 1131679.
+
+#### Autorización en zona típica (CMN)
+- Base: Ley 17.288 art. 30; DS 223/2016 art. 21. [V]
+- Expediente de obra nueva: carta al Secretario (contacto, propietarios, profesional); memoria (rol, antecedentes, fotos, intervención); CIP; planimetría (demolición en amarillo, obra nueva en rojo) y fotomontaje; especificaciones; plan de arbolado; otros. Planos y EETT firmados por propietario y arquitecto. [V]
+- Canal: trámite digital con ClaveÚnica, correo tramites_cmn@monumentos.gob.cl u oficina. Sin costo. [V]
+- Plazo: 60 días declarado por ChileAtiende; sin plazo legal específico. Vigencia 3 años. [V / PV plazo legal]
+- Fuentes: `cmn_reglamento_zt_ds223.pdf`, `chileatiende_cmn_zona_tipica.pdf`.
+
+#### DIA (SEA)
+- Contenidos (DS 40 art. 19): descripción del proyecto, justificación de que no hay efectos del art. 11, plan de cumplimiento (PAS), compromisos voluntarios, ficha resumen, lista de profesionales, resumen de 20 páginas. [V]
+- Firma el titular como declaración jurada con firma electrónica; canal e-SEIA. [V]
+- Plazo: 60 días hábiles, ampliable 30; las adendas suspenden el plazo. [V]
+- Fuente: `sea_guia_descripcion_inmobiliarios_2019.pdf`; DS 40 en bcn.cl idNorma 1053563.
+
+#### Pavimentación y aguas lluvias (SERVIU RM)
+- Base: Ley 8.946 arts. 11 y 77 (en la comuna de Santiago revisa la Municipalidad). [V]
+- 21 documentos mínimos para loteo o conjunto: carta, plano de loteo, CIP, memorias, mecánica de suelos, especificaciones, cubicaciones, presupuesto, puntos georreferenciados, factibilidad de aguas lluvias, planos, y aprobaciones de otros organismos si corresponden. [V]
+- Canal: correo a ayudapavel@minvu.cl, plataforma PAVEL. Revisión: 30 días hábiles (meta interna). Resultado: informe favorable. [V]
+- Inspección (form. 1A) y recepción (form. 3 provisoria con garantía 10%; form. 5 definitiva). Emite el certificado de pavimentación exigido para la recepción DOM. [V]
+- Fuentes: `serviu_documentos_minimos_por_tipo_proyecto.pdf`, `serviu_plan_estrategico_revision_proyectos.pdf`, `serviu_form1A_solicitud_inspeccion.pdf`.
+
+#### TE1 (SEC)
+- Declara el instalador autorizado (clase A sin límite; B hasta 500 kW; C y D menores) o el profesional del DS 92 (DS 8/2019 art. 16). [V]
+- Documentos (RIC 18): memoria explicativa (obligatoria en edificios), planos, informe de verificación inicial, informe de imágenes; checklist de edificio: cuadro de carga, unilineal, alimentadores, empalmes, ascensores, electromovilidad. [V]
+- Canal: e-Declarador. Plazo: 10 días hábiles. Momento: fin de obra, antes de la recepción (OGUC 5.9.2). [V]
+- Fuentes: `sec_ric18_presentacion_proyectos.pdf`, `sec_te1_checklist_edificio_ds8.pdf`, `sec_edeclarador_manual_usuario.pdf`, `chileatiende_sec_edeclarador_ficha2656.pdf`.

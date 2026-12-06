@@ -12,11 +12,12 @@ See: .planning/PROJECT.md (updated 2026-12-06)
 Phase: 0 (Información real) en curso; fase 1 (bases) en pausa por la hackatón
 Plan: 00-TAREAS.md (3 bloques: proyectos reales, reglas y plazos, requisitos por organismo)
 Status: In progress
-Last activity: 2026-12-06 — paso 1 de solucion.md subido (commit c8897d1: ficha con fuentes, extracción con Inkling y respaldo por reglas, reglas por organismo, 17 tests). Creada la fase 0.
+Last activity: 2026-12-06 — Ainsdev: bloque 2, fuentes oficiales y fichas normativas; corregidos SEA, aporte, plazos y dependencias DOM en documentación/CSV. Pendientes normativos delimitados en docs/fuentes_reales.md; fase 0 sigue en curso y faltan entregas de bloques 1 y 3.
 
 ## Hecho
 
 - Paso 1 (ficha del proyecto): `app/app.py`, `src/proyecto/{ficha,extraccion,organismos}.py`, `tests/test_paso1.py`. Ver `docs/paso1.md`.
+- Bloque 2 de fase 0 (Ainsdev): evidencia normativa en `docs/fuentes_reales.md` y `docs/fuentes/reglas/`; reglas y dependencias corregidas en documentación, con dudas explícitas. Sin cambios de código del producto.
 
 ## Siguiente
 
