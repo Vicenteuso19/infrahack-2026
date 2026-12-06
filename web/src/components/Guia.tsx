@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowRight, Check, CheckCircle2, Hourglass, Sparkles, TriangleAlert } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
+import IconoAgente from "./IconoAgente";
 import { PASOS, type Accion } from "@/lib/guia";
 
 /** Barra compacta con los 8 pasos del flujo: el actual con su nombre, el resto en el tooltip. */
-export function Pasos({ actual, confirmada }: { actual: number; confirmada: boolean }) {
+export function Pasos({ actual, confirmada, trabajando = false }: { actual: number; confirmada: boolean; trabajando?: boolean }) {
   return (
     <ol aria-label="Pasos del proyecto" className="flex items-center">
       {PASOS.map((p, i) => {
@@ -22,7 +23,7 @@ export function Pasos({ actual, confirmada }: { actual: number; confirmada: bool
               className={`flex h-6 items-center justify-center rounded-full text-[11px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-blue-500 ${
                 hecho ? "w-6 bg-emerald-500 text-white"
                   : esActual ? "gap-1.5 bg-slate-900 px-2.5 text-white shadow-sm"
-                  : enVivo ? "w-6 border border-dashed border-blue-300 bg-blue-50 text-blue-600"
+                  : enVivo ? `w-6 border border-dashed border-blue-300 bg-blue-50 text-blue-600 ${trabajando ? "actividad-pulso" : ""}`
                   : "w-6 border border-slate-200 bg-white text-slate-400"}`}
             >
               {hecho ? <Check size={12} strokeWidth={3} /> : p.n}
@@ -33,7 +34,7 @@ export function Pasos({ actual, confirmada }: { actual: number; confirmada: bool
               {p.detalle}
               {(esActual || hecho || enVivo) && (
                 <span className={`mt-1.5 block text-[11px] font-medium ${hecho ? "text-emerald-300" : enVivo ? "text-blue-300" : "text-amber-300"}`}>
-                  {hecho ? "Listo" : enVivo ? "Ocurre solo mientras completas la ficha" : "Estás aquí"}
+                  {hecho ? "Listo" : enVivo ? (trabajando ? "Los agentes lo están haciendo ahora" : "Lo hacen los agentes mientras completas la ficha") : "Estás aquí"}
                 </span>
               )}
             </span>
@@ -45,28 +46,43 @@ export function Pasos({ actual, confirmada }: { actual: number; confirmada: bool
 }
 
 const TONO = {
-  accion: { icono: Sparkles, caja: "bg-gradient-to-br from-blue-600 to-indigo-600 text-white", borde: "border-blue-200" },
-  alerta: { icono: TriangleAlert, caja: "bg-red-50 text-red-600", borde: "border-red-200" },
-  espera: { icono: Hourglass, caja: "bg-amber-50 text-amber-600", borde: "border-slate-200" },
-  listo: { icono: CheckCircle2, caja: "bg-emerald-50 text-emerald-600", borde: "border-emerald-200" },
+  accion: { caja: "bg-gradient-to-br from-blue-600 to-indigo-600 text-white", borde: "border-blue-200" },
+  alerta: { caja: "bg-gradient-to-br from-amber-500 to-red-500 text-white", borde: "border-amber-200" },
+  espera: { caja: "bg-gradient-to-br from-slate-500 to-slate-700 text-white", borde: "border-slate-200" },
+  listo: { caja: "bg-gradient-to-br from-emerald-500 to-emerald-700 text-white", borde: "border-emerald-200" },
 } as const;
 
-/** El asistente: una sola acción, con un botón que lleva al lugar donde se hace. */
-export function SiguientePaso({ accion, enPantalla, onIr }: { accion: Accion; enPantalla: boolean; onIr: () => void }) {
-  const t = TONO[accion.tono];
-  const Icono = t.icono;
+const nombreAgente = (agente: string) =>
+  agente === "titular" || agente === "agente_titular" ? "Agente titular" : `Agente ${agente.replace(/^agente_/, "").replaceAll("_", " ").toUpperCase()}`;
+
+/** El agente titular habla: qué está haciendo ahora o qué necesita de ti, con un botón al lugar donde se hace. */
+export function SiguientePaso({ accion, enPantalla, onIr, trabajo, ocupado = false }: {
+  accion: Accion; enPantalla: boolean; onIr: () => void;
+  trabajo?: { agente: string; tarea: string } | null; // un agente trabajando ahora
+  ocupado?: boolean; // el titular está procesando lo último que hiciste
+}) {
+  const activo = !!trabajo || ocupado;
+  const t = activo ? TONO.accion : TONO[accion.tono];
+  const quien = trabajo ? nombreAgente(trabajo.agente) : "Agente titular";
+  const titulo = trabajo ? trabajo.tarea : ocupado ? "Estoy trabajando en lo que me diste…" : accion.titulo;
+  const detalle = trabajo ? "Puedes seguir trabajando; te aviso cuando termine." : ocupado
+    ? "Actualizo la ficha y recalculo qué trámites aplican." : accion.detalle;
   return (
-    <div key={accion.titulo} role="status"
+    <div key={activo ? "activo" : accion.titulo} role="status" aria-live="polite"
       className={`guia-entrada flex w-[min(520px,100%)] items-center gap-3 rounded-2xl border bg-white/95 p-2 pr-2.5 shadow-lg shadow-slate-900/5 backdrop-blur ${t.borde}`}>
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${t.caja}`}>
-        <Icono size={17} aria-hidden />
+      <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${t.caja}`}>
+        <IconoAgente activo={activo} tamano={18} />
+        {activo && <span className="actividad-pulso absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-blue-400" />}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Siguiente paso</div>
-        <div className="truncate text-sm font-semibold leading-tight text-slate-900" title={accion.titulo}>{accion.titulo}</div>
-        {accion.detalle && <div className="truncate text-xs text-slate-500" title={accion.detalle}>{accion.detalle}</div>}
+        <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+          {quien}
+          {activo && <span className="actividad-puntos flex items-center gap-0.5 text-blue-500"><i /><i /><i /></span>}
+        </div>
+        <div className="truncate text-sm font-semibold leading-tight text-slate-900" title={titulo}>{titulo}</div>
+        {detalle && <div className="truncate text-xs text-slate-500" title={detalle}>{detalle}</div>}
       </div>
-      {accion.boton && (
+      {!activo && accion.boton && (
         enPantalla ? (
           <span className="flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-medium text-emerald-700">
             <Check size={13} /> Abierto

@@ -10,12 +10,12 @@ Se conserva Geist y el sistema slate de la aplicación existente. El acento índ
 
 ## Componente propuesto e implementado
 
-- Tarjeta con vista cuadrada dentro de la pestaña Ficha, en la sección plegable «Ubicación y terreno 3D» (cerrada por defecto, para que la ficha muestre primero lo que falta). La tarjeta participa del scroll de la ficha y no cubre el grafo.
+- Tarjeta con vista cuadrada dentro de la pestaña Ficha, encima de los datos del proyecto, en todos los tamaños de pantalla. La tarjeta participa del scroll de la ficha y no cubre el grafo.
 - Ventana ampliada mediante `dialog` nativo, cierre con botón, Escape o fondo. El navegador gestiona foco modal y retorno al control de apertura.
 - Escena SVG con proyección ortográfica de geometría tridimensional, rotación horizontal y elevación mediante arrastre o teclado, zoom y centrado. No requiere WebGL, API de mapas ni nuevas dependencias.
 - Capas de volumen conceptual y retícula. Selector de nodo sincronizado con el grafo; los nodos del predio resaltan la base.
 - Panel lateral con dimensiones, fuentes y supuestos; enlace a una ubicación conocida si existe. Un punto geográfico no se presenta como geometría del predio.
-- El entorno real de 200 metros se carga al abrir la sección «Ubicación y terreno 3D». Al ampliar, la vista pequeña se suspende para mantener una sola escena activa. El zoom transforma un grupo SVG cuyo contenido está memoizado; las mallas se preparan al cambiar los datos y los movimientos se acumulan con requestAnimationFrame. Las vías se agrupan por identificador para reducir nodos del SVG.
+- El entorno real de 200 metros se carga al abrir Ficha. Al ampliar, la vista pequeña se suspende para mantener una sola escena activa. El zoom transforma un grupo SVG cuyo contenido está memoizado; las mallas se preparan al cambiar los datos y los movimientos se acumulan con requestAnimationFrame. Las vías se agrupan por identificador para reducir nodos del SVG.
 - La rueda hace zoom dentro de la vista pequeña tras darle foco con un clic; antes de eso desplaza la ficha normalmente. La vista ampliada permite rueda, teclado y controles. Al actualizar OSM se conserva el mapa anterior hasta recibir los datos.
 
 ## Datos y límites

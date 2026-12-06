@@ -573,20 +573,21 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada, act
   );
 }
 
-export function Leyenda() {
+export function Leyenda({ compacta = false }: { compacta?: boolean }) {
   const items = ["aprobado", "en_curso", "observado", "esperando", "pendiente", "falta_dato"] as const;
+  const punto = compacta ? "h-2 w-2" : "h-2.5 w-2.5";
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
+    <div className={`flex flex-wrap items-center text-slate-600 ${compacta ? "max-w-[230px] gap-x-2 gap-y-0.5 text-[10px] leading-tight" : "gap-x-3 gap-y-1 text-[11px]"}`}>
       {items.map((e) => (
         <span key={e} className="flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-full" style={{ background: ESTADOS[e].color }} />
+          <span className={`${punto} rounded-full`} style={{ background: ESTADOS[e].color }} />
           {ESTADOS[e].etiqueta}
         </span>
       ))}
-      <span className="ml-2 flex items-center gap-1">
-        <span className="h-2 w-2 rotate-45 bg-green-700" /> decisión de una regla
+      <span className={`flex items-center gap-1 ${compacta ? "" : "ml-2"}`}>
+        <span className={`${compacta ? "h-1.5 w-1.5" : "h-2 w-2"} rotate-45 bg-green-700`} /> {compacta ? "regla" : "decisión de una regla"}
       </span>
-      <span className="flex items-center gap-1"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="#64748b" strokeWidth="1.5" strokeDasharray="6 4" /></svg>por verificar</span>
+      <span className="flex items-center gap-1"><svg width={compacta ? 16 : 22} height="6"><line x1="0" y1="3" x2={compacta ? 16 : 22} y2="3" stroke="#64748b" strokeWidth="1.5" strokeDasharray="5 3" /></svg>por verificar</span>
     </div>
   );
 }

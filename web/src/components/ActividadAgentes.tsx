@@ -40,20 +40,27 @@ export default function ActividadAgentes({ d, ocupado, desconectado, seleccion, 
   const agentes = new Set(nodos.map((n) => n.agente)).size;
   const activos = d.actividad.filter((t) => t.estado === "trabajando");
   const trabajando = activos.length > 0;
-  const resumen = desconectado ? "Reconectando con la actividad…" : trabajando ? `${activos.length} agente(s) trabajando` : ocupado ? "Preparando solicitud" : porRevisar ? `${porRevisar} ${porRevisar === 1 ? "carpeta necesita" : "carpetas necesitan"} tu revisión`
-    : !d.confirmada ? "A la espera de la ficha" : completados === nodos.length && nodos.length > 0 ? "Todos los trámites completados" : "Esperando el siguiente paso";
-
+  // Lo último que hizo un agente, dicho como lo diría él: el panel cuenta trabajo, no espera.
+  const conFuente = d.ficha.filter((c) => c.valor != null && c.fuente).length;
+  const ultimo = d.grafo.bitacora[d.grafo.bitacora.length - 1];
+  const resumen = desconectado ? "Reconectando con la actividad…"
+    : trabajando ? `${activos[0].agente.replace("agente_", "").toUpperCase()}: ${activos[0].tarea}${activos.length > 1 ? ` (+${activos.length - 1})` : ""}`
+    : ocupado ? "Agente titular: actualizando la ficha y los trámites…"
+    : porRevisar ? `${porRevisar} ${porRevisar === 1 ? "carpeta lista" : "carpetas listas"} para tu revisión`
+    : !d.confirmada ? (conFuente ? `Agente titular: ${conFuente} ${conFuente === 1 ? "dato anotado" : "datos anotados"} con su fuente · ${nodos.length} ${nodos.length === 1 ? "agente listo" : "agentes listos"}` : "Agente titular: esperando que le cuentes el proyecto")
+    : completados === nodos.length && nodos.length > 0 ? "Todos los trámites completados"
+    : ultimo ?? `${agentes} ${agentes === 1 ? "agente atento" : "agentes atentos"} a los organismos`;
   return (
     <section aria-label="Actividad de los agentes" className={`absolute bottom-3 left-4 z-10 ${abierto ? "w-[380px]" : "w-[300px]"} max-w-[calc(100%-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-lg shadow-slate-900/5 backdrop-blur-sm max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:w-auto max-sm:max-w-none`}>
       <button type="button" onClick={() => setAbierto(!abierto)} aria-expanded={abierto} aria-controls={panelId}
         className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600">
-        <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${trabajando ? "bg-blue-50 text-blue-600" : "bg-slate-100 text-slate-600"}`}>
+        <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${trabajando || ocupado ? "bg-blue-50 text-blue-600" : "bg-slate-100 text-slate-600"}`}>
           <Activity size={18} aria-hidden="true" />
-          <span className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${trabajando ? "actividad-pulso bg-blue-500" : "bg-slate-400"}`} />
+          <span className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${trabajando || ocupado ? "actividad-pulso bg-blue-500" : "bg-emerald-500"}`} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-semibold text-slate-800">Actividad de los agentes</span>
-          <span role="status" className={`mt-0.5 block text-[11px] ${ocupado ? "text-blue-600" : "text-slate-500"}`}>{resumen}</span>
+          <span role="status" title={resumen} className={`mt-0.5 block truncate text-[11px] ${ocupado || trabajando ? "text-blue-600" : "text-slate-500"}`}>{resumen}</span>
         </span>
         <ChevronDown size={15} aria-hidden="true" className={`shrink-0 text-slate-400 transition-transform duration-200 ${abierto ? "rotate-180" : ""}`} />
       </button>

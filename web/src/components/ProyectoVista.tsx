@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2, CircleHelp, Lock, MessageSquare, Table2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Lock, MessageSquare, Table2 } from "lucide-react";
 import { api, type Detalle, type TrabajoAgente } from "@/lib/api";
 import Chat from "./Chat";
 import Grafo, { Leyenda } from "./Grafo";
@@ -127,7 +127,7 @@ export default function ProyectoVista() {
           </div>
         </div>
         <div className="hidden min-w-0 flex-1 justify-center lg:flex">
-          <Pasos actual={pasoActual(d)} confirmada={d.confirmada} />
+          <Pasos actual={pasoActual(d)} confirmada={d.confirmada} trabajando={ocupado || trabajos.some((t) => t.estado === "trabajando")} />
         </div>
         <div className="flex shrink-0 items-center gap-5">
           <div className="hidden text-right md:block">
@@ -181,21 +181,14 @@ export default function ProyectoVista() {
 
         {/* ------------------------------------------------ grafo */}
         <main className="relative min-w-0 flex-1">
-          <div className="pointer-events-none absolute left-4 right-4 top-3 z-10 flex items-start gap-2">
-            <details className="group/leyenda pointer-events-auto relative">
-              <summary title={d.confirmada ? "Qué significa cada color" : "Borrador: el grafo cambia mientras completas la ficha"}
-                className="flex h-[54px] cursor-pointer list-none items-center gap-1.5 rounded-2xl border border-slate-200 bg-white/95 px-3 text-xs text-slate-600 shadow-sm backdrop-blur hover:text-slate-900">
-                <CircleHelp size={15} /> <span className="hidden xl:inline">Leyenda</span>
-              </summary>
-              <div className="absolute left-0 top-full mt-2 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
-                <Leyenda />
-                <p className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
-                  {d.confirmada ? "Haz clic en un trámite para ver su agente y su carpeta." : "Borrador: el grafo cambia mientras completas la ficha."}
-                </p>
-              </div>
-            </details>
-            <div className="pointer-events-auto min-w-0">
-              <SiguientePaso accion={accion} enPantalla={enPantalla} onIr={ir} />
+          <div className="pointer-events-none absolute left-3 right-3 top-3 z-10 flex items-start justify-between gap-3">
+            <div className="pointer-events-auto shrink-0 rounded-lg border border-slate-200 bg-white/90 px-2 py-1 shadow-sm backdrop-blur"
+              title={d.confirmada ? "Haz clic en un trámite para ver su agente y su carpeta" : "Borrador: el grafo cambia mientras completas la ficha"}>
+              <Leyenda compacta />
+            </div>
+            <div className="pointer-events-auto flex min-w-0 flex-1 justify-end">
+              <SiguientePaso accion={accion} enPantalla={enPantalla} onIr={ir} ocupado={ocupado}
+                trabajo={trabajos.find((t) => t.estado === "trabajando") ?? null} />
             </div>
           </div>
           <Grafo nodos={nodos} aristas={d.grafo.aristas} seleccion={seleccion} onSeleccion={setSeleccion}
@@ -210,7 +203,7 @@ export default function ProyectoVista() {
             </div>
           )}
           {error && (
-            <div role="alert" className="absolute bottom-3 left-1/2 z-20 flex max-w-[80%] -translate-x-1/2 items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 shadow">
+            <div role="alert" className="guia-entrada fixed left-1/2 top-4 z-[1000] flex max-w-[min(640px,90vw)] -translate-x-1/2 items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 shadow-xl">
               <span>{error}</span>
               <button onClick={() => setError(null)} aria-label="Cerrar el aviso" className="leading-none text-red-700 hover:text-red-950">×</button>
             </div>
