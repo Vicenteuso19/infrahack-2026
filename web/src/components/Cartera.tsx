@@ -23,6 +23,16 @@ export default function Cartera() {
 
   const total = (e: keyof Resumen["conteo"]) => (proyectos ?? []).reduce((s, p) => s + (p.conteo[e] ?? 0), 0);
 
+  async function reiniciar() {
+    if (!window.confirm("¿Volver a los cinco proyectos de ejemplo? Se borran los proyectos que creaste y todo su avance.")) return;
+    setError(null);
+    try {
+      setProyectos(await api.reiniciar());
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
   async function crear(ev: React.FormEvent) {
     ev.preventDefault();
     if (!nuevo.trim()) return;
@@ -42,7 +52,7 @@ export default function Cartera() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <Marca />
           <button
-            onClick={() => api.reiniciar().then(setProyectos)}
+            onClick={reiniciar}
             className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-slate-500 hover:bg-slate-100"
             title="Vuelve a los cinco proyectos reales de ejemplo"
           >
@@ -77,7 +87,7 @@ export default function Cartera() {
 
         {error && (
           <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-            No pude conectar con la API: {error}. ¿Está corriendo <code>uvicorn api.main:app --port 8000</code>?
+            No pude completar la acción: {error}. Si nada carga, revisa que la API esté corriendo (<code>uvicorn api.main:app --port 8000</code>).
           </div>
         )}
 
