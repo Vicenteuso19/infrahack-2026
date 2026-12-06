@@ -1,6 +1,6 @@
-# Mapa de Trámites: el permiso de edificación como red de agentes
+# Mapa de Trámites: torre de control de permisos para proyectos inmobiliarios
 
-> **Los organismos no se hablan; sus agentes sí.**
+> **Para una inmobiliaria con varios proyectos, cada uno con más de 10 organismos: sabe en todo momento qué trámite sigue, de qué depende y quién tiene la pelota.**
 > Track 01 · Sociedad, Ciudades y Territorio (CChC). Versión final para la hackatón, 6 de diciembre de 2026.
 
 **Demo interactivo:** [Mapa de Trámites demo](https://claude.ai/artifact/8cBJoqXeokzBYDhfHwvqaT) (datos simulados, marcado en la página).
@@ -9,11 +9,18 @@ Convención de este documento: **(verificado)** = hay una fuente que lo dice; **
 
 ## 1. El problema en una frase
 
-Para construir un edificio, el arquitecto tiene que descubrir qué trámites necesita, pedirlos uno por uno a organismos que no se hablan entre sí y hacer de cartero entre ellos, sin saber nunca quién tiene su expediente ni cuánto plazo le queda a cada uno.
+Para construir un edificio, la inmobiliaria y su arquitecto tienen que descubrir qué trámites necesitan, pedirlos uno por uno a organismos que no se hablan entre sí y hacer de cartero entre ellos, sin saber nunca quién tiene el expediente ni cuánto plazo le queda a cada uno. Y una inmobiliaria hace esto en varios proyectos a la vez.
+
+**Por qué importa (verificado):**
+- Un proyecto inmobiliario pasa por **más de 10 instituciones** (sanitaria, eléctrica, SERVIU, Vialidad, municipio, DOH, SEREMI MINVU, SEREMI Agricultura, entre otras). De **68 meses** entre el estudio de mercado y la recepción, **58 son trámites**. Los inversionistas entrevistados piden una **"ventanilla única"**. Fuente: estudio de Armando Durán, U. de Talca ([El Mostrador, jul. 2024](https://www.elmostrador.cl/agenda-pais/2024/07/12/advierten-que-alta-cantidad-de-tramites-en-proyectos-inmobiliarios-desincentiva-su-desarrollo/)).
+- En 6 inmobiliarias del Biobío (Pocuro, Madesal, entre otras), la suma de plazos legales es **2,3 años y la real 4,7 años**. El permiso de edificación: 30 días legales contra 95 reales, por observaciones de la DOM o documentos faltantes. El IMIV "puede ser gestionado por consultores especializados" ([UCSC, oct. 2024](https://tesis.ucsc.cl/bitstreams/01d08fb6-ff69-4499-8fdc-316cd2c68654/download)).
+- **Por verificar:** con qué herramienta coordinan hoy las inmobiliarias sus trámites (planillas, cartas Gantt, software, gestor dedicado). No se encontró fuente; preguntar a un mentor de la CChC.
 
 ## 2. La solución en una frase
 
-Un **expediente vivo** del proyecto, modelado como un grafo de trámites, que se alimenta solo de eventos (correos, PDF, mapas públicos), donde las **reglas de la ley** deciden qué aplica, la **IA** prepara y lee documentos, y **una persona siempre confirma**. El arquitecto, la DOM y la municipalidad lo consultan, cada uno con su vista.
+Una **torre de control de permisos**: cada proyecto tiene un **expediente vivo**, modelado como un grafo de trámites (qué pedir, a qué organismo, en qué orden y de qué depende cada uno), que se alimenta solo de eventos (correos, PDF, mapas públicos). Las **reglas de la ley** deciden qué aplica, la **IA** prepara y lee documentos, y **una persona siempre confirma**. La inmobiliaria ve **su cartera** (todos sus proyectos, quién tiene la pelota en cada uno y qué plazo vence primero); el arquitecto, la DOM y la municipalidad consultan el mismo expediente, cada uno con su vista.
+
+Es software: no reemplaza al arquitecto, a los consultores ni a quien firma.
 
 ## 3. Glosario rápido
 
@@ -24,14 +31,16 @@ Un **expediente vivo** del proyecto, modelado como un grafo de trámites, que se
 - **IMIV:** estudio de impacto vial, que se presenta en el sistema **SEIM** del Ministerio de Transportes.
 - **SEA / SEIA:** evaluación ambiental, que se presenta por **e-SEIA**.
 - **SUPER:** plataforma estatal única de permisos sectoriales (Ley Marco de Autorizaciones Sectoriales).
-- **Revi:** herramienta de IA de la CChC y CENIA para la revisión de permisos en DOM, con dos partes llamadas Clara y Norman.
-- **Pelota:** quién tiene que actuar ahora (el arquitecto o un organismo).
+- **Revi:** herramienta de IA de la CChC y CENIA para agilizar la revisión de permisos de edificación y obras menores en las DOM. **Clara** ayuda al solicitante a preparar y corregir su solicitud; **Norman** asiste a los funcionarios que revisan. Está en 17 municipios y ha participado en 1.506 expedientes (verificado, [Pauta, ago. 2026](https://www.pauta.cl/actualidad/2026/08/17/alcaldes-de-la-rm-destacan-avances-de-revi-herramienta-con-ia-ya-ha-revisado-mas-de-1-500-permisos-de-construccion.html)).
+- **Titular:** quien pide los permisos; en nuestro caso, la **inmobiliaria**. El arquitecto del proyecto actúa por ella ante la DOM.
+- **Pelota:** quién tiene que actuar ahora (la inmobiliaria y su arquitecto, o un organismo).
 
 ## 4. Actores
 
 | Actor | Qué hace en el sistema | Qué gana |
 |---|---|---|
-| **Arquitecto o titular** (usuario principal) | Describe su proyecto, aporta documentos, confirma cada cambio de estado e ingresa los trámites | Sabe desde el día uno qué trámites necesita, a quién, en qué orden; no hace de cartero |
+| **Inmobiliaria** (usuario principal: jefe de proyecto) | Ve la cartera de proyectos, asigna responsables, sigue plazos y la pelota de cada trámite | Sabe en todo momento qué sigue en cada proyecto y dónde se atasca; menos meses perdidos |
+| **Arquitecto y consultores** (IMIV, sanitario, eléctrico) | Describen el proyecto, aportan documentos, confirman cada cambio de estado e ingresan los trámites | Saben desde el día uno qué trámites hay, a quién y en qué orden; no hacen de cartero |
 | **DOM** | Sigue trabajando y firmando en DOM en Línea; consulta una vista del expediente | Expedientes que llegan completos y verificados, semáforo de plazos, qué cambió entre rondas |
 | **Municipalidad** (alcaldía, planificación) | Consulta la vista ciudad con datos agregados | Ve dónde se atascan los permisos de la comuna y decide con datos |
 | **Organismos sectoriales** (más adelante) | Bandeja con los proyectos que vienen hacia ellos | Saben antes qué les va a llegar |
@@ -147,9 +156,10 @@ En el piloto solo le pedimos a la DOM que mire la vista del expediente y, si qui
 | No hay lista oficial estructurada de requisitos por trámite | Catálogo armado a mano desde ChileAtiende para los trámites del demo |
 | No hay APIs de los organismos | Buzón del proyecto + carga manual; SUPER a futuro |
 | Canales de SERVIU, proyecto sanitario y factibilidad sin verificar | Simulados y marcados en el demo |
-| Revi sin API pública; funciones de Clara y Norman sin confirmar | Simulado; no afirmamos cómo funciona por dentro |
+| Revi sin API pública | Simulado en el demo; no afirmamos cómo funciona por dentro |
 | Tasas del IMIV en el demo son de ejemplo | Cargar las del reglamento o mostrar solo el umbral |
 | Si una regla se equivoca, el arquitecto descubre tarde un trámite | Cada decisión muestra regla y fuente, y el arquitecto confirma; el mensaje es "te ayudamos a revisar", no "te garantizamos" |
+| No sabemos cómo coordinan hoy las inmobiliarias (por verificar) | Preguntar a un mentor de la CChC antes del pitch; el demo no afirma qué reemplaza |
 | La DOM tiene menos incentivo que el arquitecto | Bandeja DOM con plazos y expedientes verificados |
 | Plazos de la Ley 21.826 con observaciones y al vencer, sin confirmar | Leer la ley antes del pitch |
 
@@ -162,6 +172,42 @@ En el piloto solo le pedimos a la DOM que mire la vista del expediente y, si qui
 
 ## 11. Pitch
 
-Hoy el arquitecto descubre los trámites tarde, hace de cartero entre organismos y no sabe quién tiene su expediente. Con Mapa de Trámites, desde el día uno sabe qué pedir, a quién y por qué; cada respuesta que llega a su correo actualiza el expediente; la DOM recibe expedientes completos y ve sus plazos, y la municipalidad ve dónde se atascan los permisos de su comuna. Nadie cambia su sistema ni quién firma.
+Hoy una inmobiliaria pierde 58 de 68 meses en trámites con más de 10 organismos (U. de Talca), descubre trámites tarde, hace de cartero entre organismos y no sabe quién tiene cada expediente. Con Mapa de Trámites, desde el día uno sabe qué pedir, a quién, en qué orden y de qué depende; ve en una pantalla todos sus proyectos y quién tiene la pelota en cada uno; cada respuesta que llega al correo actualiza el expediente; la DOM recibe expedientes completos y ve sus plazos, y la municipalidad ve dónde se atascan los permisos de su comuna. Nadie cambia su sistema ni quién firma.
 
 **Hoy funciona con el correo que ya llega; mañana se conecta a SUPER sin rehacer nada.**
+
+## 12. Usuario e impacto
+
+- **Usuario:** la **inmobiliaria** (su jefe de proyecto), con el arquitecto y los consultores como colaboradores. Maneja varios proyectos a la vez, los datos nacen de su equipo y es quien tiene el incentivo, porque cada mes de atraso le cuesta.
+- **Vista de cartera:** todos los proyectos de la inmobiliaria, con el trámite que sigue, quién tiene la pelota y qué plazo vence primero. Es la respuesta directa a la "ventanilla única" que piden los inversionistas.
+- **Impacto:** se cuenta desde la **municipalidad**. La vista ciudad (dónde se atascan los permisos, cuántos días tiene la pelota cada organismo, cuántas viviendas vienen y a qué barrios) existe porque los titulares alimentan el sistema.
+- **En el pitch:** "La inmobiliaria lo usa porque le ahorra meses. La DOM lo usa porque le llegan expedientes completos. Y la municipalidad, por primera vez, ve dónde y por qué se atascan los permisos de su comuna."
+
+## 13. Escalabilidad: el mismo motor para otros titulares
+
+El sistema es un motor con cinco piezas que no dependen del usuario: un titular que confirma, un grafo de trámites, reglas que deciden qué aplica, eventos que actualizan el estado y vistas por actor. Para otro caso se cargan nodos, reglas, requisitos y canales; no se programa otro sistema.
+
+- **Más comunas:** cargar su plan regulador y sus normas.
+- **Más organismos:** agregar un agente con su catálogo y su canal.
+- **Más titulares y proyectos** (ejemplos ilustrativos, trámites por verificar): el municipio cuando construye obras públicas, vecinos con obras menores, comercios que abren un local, y proyectos de inversión que tramitan permisos sectoriales (SUPER ya integra más de 250 trámites, verificado).
+
+En la hackatón se demuestra un solo caso a fondo (inmobiliaria en Providencia) y se cierra con una lámina de escalabilidad.
+
+## 14. Diferencia con Revi
+
+| | Revi (CChC + CENIA) | Mapa de Trámites |
+|---|---|---|
+| Foco | Un expediente dentro de la DOM: preparar la solicitud (Clara) y revisarla (Norman) | La ruta completa del proyecto, entre todos los organismos |
+| Organismos | DOM (edificación y obras menores) | DOM + CMN, MTT/IMIV, SEA, sanitaria, DGA, SERVIU, SEC |
+| Cuándo actúa | Al preparar e ingresar el permiso a la DOM | Desde el primer día: qué trámites aplican, en qué orden y quién tiene la pelota |
+| Qué entrega | Revisión más rápida y uniforme del expediente | Grafo de trámites, plazos por organismo, historial con evidencia y vista ciudad |
+
+Según la fuente revisada, Revi no menciona permisos sectoriales, coordinación entre organismos ni seguimiento de plazos. Eso no prueba que no lo haga: en el pitch no decimos "Clara no hace X"; decimos lo que hacemos nosotros (confirmar con un mentor de la CChC). **No competimos: lo alimentamos.** Le entregamos a la DOM y a Revi un expediente que ya trae lo sectorial resuelto y verificado.
+
+## 15. Alineación con la CChC
+
+- **El reto del Track 01 lo plantea la CChC:** ordenar y hacer entendible la información dispersa con que se planifica la ciudad; uno de sus ejes son los datos desconectados. El grafo de trámites es eso aplicado a los permisos.
+- **La CChC ya apostó por permisos con IA:** Revi, con CENIA. Nos presentamos como el paso siguiente que lo alimenta, no como competencia.
+- **Ley marco de permisos sectoriales:** el entonces presidente de la CChC, Alfredo Echavarría, dijo que es "un proyecto de ley marco, que tiene los principios que debieran bajarse a todos los organismos", y que su efecto tendría "un retraso de unos dos o tres años" ([Pauta, jul. 2025](https://www.pauta.cl/economia/2025/07/02/alfredo-echavarria-cchc-valora-ley-de-permisologia-pero-advierte-que-su-impacto-no-sera-inmediato.html)). Nuestra herramienta sirve mientras tanto (correo y PDF hoy) y se conecta a SUPER cuando esté.
+- **Congreso de noviembre 2026:** el presidente de la CChC, Raimundo Rencoret, dijo que el país tiene "diagnósticos exhaustivos, hojas de ruta detalladas" y llamó a ejecutar ([Pauta, nov. 2026](https://www.pauta.cl/actualidad/2026/11/19/gobierno-y-sector-privado-acuerdan-medidas-para-acelerar-obras-de-infraestructura-y-reducir-tiempos-de-permisos.html)). Mensaje: no es otro diagnóstico, es una herramienta que opera.
+- **Lo que no encontramos:** una propuesta pública de la CChC sobre seguimiento de trámites o ventanilla única para inmobiliarias. Sus 18 propuestas de vivienda (oct. 2025) tratan constructibilidad, densidad y suelo del Estado ([BioBio](https://www.biobiochile.cl/noticias/economia/actualidad-economica/2025/10/27/ante-proximas-elecciones-presidenciales-cchc-propone-medidas-en-vivienda-e-infraestructura.shtml)). Por eso no decimos "la CChC pide esto", sino "responde al reto que planteó la CChC y complementa a Revi".
