@@ -162,3 +162,28 @@ export function BotonEscuchar({ texto }: { texto: string }) {
     </button>
   );
 }
+
+/** Marca de ElevenLabs (dos barras) dibujada a mano. Si el equipo tiene el logo oficial, se cambia aquí. */
+function MarcaElevenLabs() {
+  return (
+    <svg viewBox="0 0 12 14" width="9" height="11" fill="currentColor" aria-hidden="true">
+      <rect x="1" y="0" width="3.6" height="14" rx="1" />
+      <rect x="7.4" y="0" width="3.6" height="14" rx="1" />
+    </svg>
+  );
+}
+
+/** Crédito del proveedor de voz, bajo la caja del chat. Solo aparece cuando la voz está activa. */
+export function AuspicioVoz() {
+  const activa = useVoz();
+  if (!activa) return null;
+  return (
+    <a
+      href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer"
+      className="mt-1.5 flex w-fit items-center gap-1.5 text-[10px] text-slate-400 hover:text-slate-600"
+    >
+      <MarcaElevenLabs />
+      Auspiciado por <span className="font-medium">ElevenLabs</span>
+    </a>
+  );
+}

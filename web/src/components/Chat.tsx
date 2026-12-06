@@ -8,7 +8,7 @@ import {
 import { api, type Detalle, type Mensaje } from "@/lib/api";
 import { ESTADOS } from "@/lib/estados";
 import { AnalisisDocumento } from "./InformeAgente";
-import { BotonEscuchar, BotonMicrofono } from "./Voz";
+import { AuspicioVoz, BotonEscuchar, BotonMicrofono } from "./Voz";
 
 type Pendiente = { texto: string; sobre?: string; pdf?: boolean };
 
@@ -111,6 +111,7 @@ export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
               <SendHorizontal size={18} />
             </button>
           </form>
+          <AuspicioVoz />
           {!d.confirmada && d.mensajes.length <= 1 && !pendiente && (
             <button
               onClick={() => enviar("Es un edificio residencial de 12 pisos en Av. Providencia 1234, comuna de Providencia. Tiene 80 departamentos y 90 estacionamientos, con una superficie construida de 9.600 m2. El terreno de 1.800 m2 está en zona típica. No abre vías.")}
