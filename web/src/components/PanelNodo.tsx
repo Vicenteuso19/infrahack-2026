@@ -8,6 +8,7 @@ import { visor } from "@/lib/visor";
 import Documento from "./Documento";
 import { EditorPuntos, ObservacionVista } from "./Observacion";
 import InformeAgente, { AnalisisDocumento } from "./InformeAgente";
+import IconoAgente from "./IconoAgente";
 
 const PORTALES: [string, string, string][] = [
   ["DOM en Línea", "https://domenlinea.minvu.cl", "Abrir DOM en Línea"],
@@ -56,7 +57,7 @@ export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, 
             </span>
             {nodo.agente && (
               <span className="flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[11px] text-slate-600">
-                <Bot size={12} /> {nodo.agente}
+                <IconoAgente activo={nodo.actividad?.estado === "trabajando"} tamano={12} /> {nodo.agente}
               </span>
             )}
           </div>
@@ -67,7 +68,7 @@ export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, 
       <div className="flex-1 space-y-5 overflow-auto p-4 text-sm">
         <button disabled={ocupado || nodo.actividad?.estado === "trabajando"} onClick={onInvestigar}
           className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40">
-          <Bot size={15} /> {nodo.actividad?.estado === "trabajando" ? nodo.actividad.tarea : "Investigar expediente y fuentes oficiales"}
+          <IconoAgente activo={nodo.actividad?.estado === "trabajando"} tamano={15} /> {nodo.actividad?.estado === "trabajando" ? nodo.actividad.tarea : "Investigar expediente y fuentes oficiales"}
         </button>
         {nodo.investigacion && <InformeAgente informe={nodo.investigacion} />}
         {c && (

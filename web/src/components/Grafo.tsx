@@ -10,6 +10,7 @@ import { Bot, Check, ChevronsLeftRight, CircleDashed, Clock, Eye, EyeOff, FileTe
 import type { AristaGrafo, NodoGrafo, TrabajoAgente } from "@/lib/api";
 import { ESTADOS } from "@/lib/estados";
 import { claveArista, DURACION_ARISTA_MS, registrarAristas, reproducirAristas, tiempoDeArista, type MovimientoAristas } from "@/lib/movimientoAristas";
+import IconoAgente from "./IconoAgente";
 
 const ANCHO = 220;
 const SUB_X = 270; // entre columnas dentro de una etapa
@@ -87,9 +88,10 @@ function Estacion({ data }: NodeProps<Node<DatosNodo>>) {
         <div className="flex items-center gap-2.5">
           <span
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
-            style={{ background: nodo.estado === "aprobado" ? e.color : e.suave, color: nodo.estado === "aprobado" ? "#fff" : e.color }}
+            style={{ background: trabajando ? "#dbeafe" : nodo.estado === "aprobado" ? e.color : e.suave,
+              color: trabajando ? "#1d4ed8" : nodo.estado === "aprobado" ? "#fff" : e.color }}
           >
-            {gris ? <span className="text-sm font-bold">?</span> : <Icono size={15} strokeWidth={2.4} />}
+            {trabajando ? <IconoAgente activo tamano={16} /> : gris ? <span className="text-sm font-bold">?</span> : <Icono size={15} strokeWidth={2.4} />}
           </span>
           <div className="min-w-0">
             <div className={`line-clamp-2 text-[13px] font-medium leading-tight ${descartado ? "line-through" : ""}`}>{nodo.nombre}</div>

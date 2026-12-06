@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Activity, ArrowUpRight, Bot, Check, ChevronDown, Clock3, FileCheck2, History, Layers3, LoaderCircle, Pause, TriangleAlert } from "lucide-react";
+import { Activity, ArrowUpRight, Check, ChevronDown, Clock3, FileCheck2, History, Layers3, LoaderCircle, Pause, TriangleAlert } from "lucide-react";
 import type { Detalle, Estado, NodoGrafo } from "@/lib/api";
 import { ESTADOS, ORDEN_ATENCION } from "@/lib/estados";
+import IconoAgente from "./IconoAgente";
 
 const ICONOS = {
   en_curso: FileCheck2, observado: TriangleAlert, esperando: Clock3,
@@ -66,7 +67,7 @@ export default function ActividadAgentes({ d, ocupado, desconectado, seleccion, 
 
           <div aria-live="polite" className="max-h-48 space-y-2 overflow-y-auto px-3 pb-2">
             {activos.map((t) => <button key={t.id} onClick={() => onSeleccion(t.nodo)} className="flex w-full items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2 text-left">
-              <Bot size={17} className="mt-0.5 shrink-0 text-blue-700" />
+              <span className="mt-0.5 shrink-0 text-blue-700"><IconoAgente activo tamano={17} /></span>
               <span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold text-blue-900">{t.agente.replace("agente_", "").toUpperCase()}</span>
                 <span className="mt-1 block text-[11px] text-blue-800">{t.tarea}</span></span>
               <LoaderCircle size={13} className="actividad-giro shrink-0 text-blue-600" />
@@ -81,7 +82,7 @@ export default function ActividadAgentes({ d, ocupado, desconectado, seleccion, 
                 <li key={n.id}>
                   <button type="button" onClick={() => onSeleccion(n.id)} aria-pressed={seleccion === n.id}
                     className={`group flex w-full items-start gap-2.5 rounded-lg px-2 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${seleccion === n.id ? "bg-blue-50" : "hover:bg-slate-50"}`}>
-                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ background: e.suave, color: e.texto }}><Bot size={15} aria-hidden="true" /></span>
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ background: n.actividad?.estado === "trabajando" ? "#dbeafe" : e.suave, color: n.actividad?.estado === "trabajando" ? "#1d4ed8" : e.texto }}><IconoAgente activo={n.actividad?.estado === "trabajando"} tamano={15} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <span className="truncate text-[11px] font-semibold text-slate-700">{n.agente?.replace(/^agente_/, "").replaceAll("_", " ").toUpperCase()}</span>
