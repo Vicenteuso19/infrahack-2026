@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Box, ChevronDown, Expand, ExternalLink, Layers3, Minus, Plus, RotateCcw, RotateCw, X } from "lucide-react";
+import { Box, Expand, ExternalLink, Layers3, Minus, Plus, RotateCcw, RotateCw, X } from "lucide-react";
 import type { Detalle } from "@/lib/api";
 import { ubicacionProyecto } from "@/lib/ubicaciones";
 import { CAMARA_INICIAL, dimensiones, escena, numeroFicha, type Camara, type Punto3 } from "@/lib/terreno3d";
 import { coordenadasValidas, type Entorno } from "@/lib/entorno";
 import EscenaEntorno from "./EscenaEntorno";
+import { useCamaraFluida } from "./useCamaraFluida";
 
 const formato = (n: number) => n.toLocaleString("es-CL", { maximumFractionDigits: 1 });
 const limitar = (n: number,min: number,max: number) => Math.max(min,Math.min(max,n));
@@ -14,8 +15,7 @@ const limitar = (n: number,min: number,max: number) => Math.max(min,Math.min(max
 export default function VisorTerreno({ d, seleccion, onSeleccion }: { d: Detalle; seleccion: string | null; onSeleccion: (id: string | null) => void }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const [abierto,setAbierto] = useState(false);
-  const [plegado,setPlegado] = useState(false);
-  const [camara,setCamara] = useState<Camara>(CAMARA_INICIAL);
+  const [camara,setCamara] = useCamaraFluida();
   const [volumen,setVolumen] = useState(true);
   const [reticula,setReticula] = useState(true);
   const [verEntorno,setVerEntorno] = useState(true);
@@ -37,21 +37,23 @@ export default function VisorTerreno({ d, seleccion, onSeleccion }: { d: Detalle
   const sinConflictos = !["direccion","comuna","rol_sii"].some(c=>campo(c)?.alternativas.length);
   const centro = sinConflictos ? (coords && coordenadasValidas(coords) ? coords : ubicacion) : null;
   const lat = centro?.lat, lon = centro?.lon;
-  const clave = `${lat},${lon}/${intento}`;
-  const entorno = resultado?.clave===clave ? resultado.datos : undefined;
+  const ubicacionClave = `${lat},${lon}`;
+  const clave = `${ubicacionClave}/${intento}`;
+  const entorno = resultado?.clave.startsWith(`${ubicacionClave}/`) ? resultado.datos : undefined;
   const errorEntorno = resultado?.clave===clave ? resultado.error : undefined;
+  const cargando = !!centro && resultado?.clave!==clave;
   useEffect(()=>{
-    if (!abierto || lat===undefined || lon===undefined) return;
+    if (lat===undefined || lon===undefined) return;
     const abortar = new AbortController();
     fetch(`/entorno-osm?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}${intento>0?"&actualizar=1":""}`,{signal:abortar.signal})
       .then(async r=>{const dato=await r.json();if(!r.ok)throw new Error(dato.error??"No se pudo cargar el entorno");return dato as Entorno;})
       .then(datos=>setResultado({clave,datos}))
-      .catch(error=>{if(!abortar.signal.aborted)setResultado({clave,error:error instanceof Error?error.message:"No se pudo cargar el entorno"});});
+      .catch(error=>{if(!abortar.signal.aborted)setResultado(anterior=>({clave,datos:anterior?.clave.startsWith(`${ubicacionClave}/`)?anterior.datos:undefined,error:error instanceof Error?error.message:"No se pudo cargar el entorno"}));});
     return ()=>abortar.abort();
-  },[abierto,lat,lon,clave,intento]);
+  },[lat,lon,clave,ubicacionClave,intento]);
   const mapa = coords ? `https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lon}#map=18/${coords.lat}/${coords.lon}` : ubicacion?.mapa;
   const ampliar = () => { setAbierto(true); dialogo.current?.showModal(); };
-  const zoom = (delta: number) => setCamara((c)=>({...c,zoom:limitar(c.zoom+delta,0.6,2.4)}));
+  const zoom = (delta: number) => setCamara((c)=>({...c,zoom:limitar(c.zoom+delta,0.6,4)}));
 
   const vista = (grande: boolean) => <EscenaTerreno camara={camara} setCamara={setCamara}
     altura={volumen ? medidas.alturaRelativa : 0} pisos={medidas.pisos} reticula={reticula}
@@ -59,23 +61,33 @@ export default function VisorTerreno({ d, seleccion, onSeleccion }: { d: Detalle
     alturaMetros={volumen ? medidas.altura : null} verEntorno={verEntorno} verCalles={verCalles}/>;
 
   return <>
-    <section aria-label="Visor del terreno" className="absolute bottom-4 right-4 z-20 w-[330px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 max-[1439px]:w-auto">
+    <section aria-label="Visor del terreno" className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="flex items-center gap-2 px-3 py-2.5">
         <span className="rounded-lg bg-indigo-50 p-1.5 text-indigo-600"><Box size={17}/></span>
         <button type="button" onClick={ampliar} className="min-w-0 flex-1 text-left text-xs font-semibold text-slate-800 focus-visible:outline-indigo-500">Terreno 3D
-          <span className="ml-2 font-normal text-slate-400 max-[1439px]:hidden">{entorno?"Entorno · 200 m":"Vista conceptual"}</span>
+          <span className="ml-2 font-normal text-slate-400">{entorno?"Entorno · 200 m":"Vista conceptual"}</span>
         </button>
-        <button type="button" onClick={()=>setPlegado(!plegado)} aria-expanded={!plegado} aria-label={plegado ? "Mostrar vista del terreno" : "Plegar vista del terreno"}
-          className="rounded p-1 text-slate-400 hover:bg-slate-100 max-[1439px]:hidden"><ChevronDown size={15} className={plegado ? "rotate-180" : ""}/></button>
         <button type="button" onClick={ampliar} aria-label="Ampliar terreno 3D" className="rounded-lg bg-indigo-600 p-1.5 text-white hover:bg-indigo-700"><Expand size={14}/></button>
       </div>
-      {!plegado && <div className="max-[1439px]:hidden">
-        <div className="relative h-[210px] border-y border-slate-100 bg-[#f7f8fa]">{vista(false)}</div>
+      <div>
+        <div className="relative aspect-square overflow-hidden border-y border-slate-100 bg-[#f7f8fa]">
+          {!abierto && vista(false)}
+          {abierto && <div className="flex h-full items-center justify-center text-xs text-slate-400">Visor abierto en la ventana ampliada</div>}
+          {cargando && <span role="status" className="absolute left-2 top-2 rounded bg-white/90 px-2 py-1 text-[10px] text-slate-500">{entorno?"Actualizando OSM…":"Cargando entorno…"}</span>}
+          <div className="absolute bottom-2 right-2 flex items-center rounded-lg border border-slate-200 bg-white/95 shadow-sm">
+            <Control label="Alejar vista de la ficha" onClick={()=>zoom(-0.15)}><Minus size={14}/></Control>
+            <Control label="Acercar vista de la ficha" onClick={()=>zoom(0.15)}><Plus size={14}/></Control>
+            <button type="button" onClick={()=>setCamara(CAMARA_INICIAL)} className="px-2 py-2 text-[10px] font-medium text-slate-600">Centrar</button>
+          </div>
+        </div>
+        <p className="px-3 pt-2 text-[10px] text-slate-400">Arrastra para girar · Haz clic en el mapa para usar la rueda</p>
+        <p className="px-3 pt-1 text-[9px] text-slate-400">{entorno?<><a href={entorno.fuente} target="_blank" rel="noopener noreferrer" className="hover:underline">© OpenStreetMap contributors</a> · Alturas estimadas señaladas</>:"Volumen conceptual · Dimensiones de la ficha"}</p>
+        {(errorEntorno || !centro) && <p className="px-3 pt-1 text-[10px] text-amber-700">{errorEntorno??"Ubicación pendiente o en conflicto; se muestra una base conceptual."}</p>}
         <div className="flex items-center justify-between gap-2 px-3 py-2 text-[10px] text-slate-500">
           <span>{medidas.area ? `${formato(medidas.area)} m² · ` : "Área por confirmar · "}{medidas.pisos ? `${medidas.pisos} pisos` : "Sin volumetría"}</span>
           <button type="button" onClick={ampliar} className="font-semibold text-indigo-600">Explorar ↗</button>
         </div>
-      </div>}
+      </div>
     </section>
 
     <dialog ref={dialogo} aria-labelledby={titulo} onClose={()=>setAbierto(false)}
@@ -111,7 +123,7 @@ export default function VisorTerreno({ d, seleccion, onSeleccion }: { d: Detalle
             <div aria-live="polite" className="rounded-xl border border-slate-200 bg-slate-50 p-3 leading-relaxed">
               <p className="font-semibold text-slate-800">Entorno · radio de 200 metros</p>
               {!centro ? <p className="mt-1 text-slate-500">Falta una ubicación verificada o hay datos en conflicto. Se mantiene la vista conceptual.</p>
-                : errorEntorno ? <><p className="mt-1 text-amber-800">{errorEntorno}</p><button type="button" onClick={()=>setIntento(i=>i+1)} className="mt-2 font-semibold text-indigo-600">Reintentar</button></>
+                : errorEntorno && !entorno ? <><p className="mt-1 text-amber-800">{errorEntorno}</p><button type="button" onClick={()=>setIntento(i=>i+1)} className="mt-2 font-semibold text-indigo-600">Reintentar</button></>
                 : !entorno ? <p className="mt-1 text-slate-500">Consultando edificios y calles de OpenStreetMap…</p>
                 : <><div className="mt-2 flex gap-3"><span><b className="text-indigo-600">●</b> Proyecto</span><span><b className="text-slate-400">●</b> Edificios OSM</span></div>
                   <p className="mt-2">{entorno.edificios.length} edificios · {entorno.calles.length} vías registradas.</p>
@@ -119,7 +131,8 @@ export default function VisorTerreno({ d, seleccion, onSeleccion }: { d: Detalle
                   {entorno.edificios.length===0 && <p className="mt-1 text-amber-800">OSM no devolvió edificios; esto no significa que el sector esté vacío.</p>}
                   <p className="mt-2 text-[10px] text-slate-500">{entorno.modo==="respaldo"?"Copia consultada":"Consulta"}: {new Date(entorno.consultado).toLocaleString("es-CL",{timeZone:"America/Santiago"})}.</p>
                   {entorno.aviso && <p className="mt-1 text-amber-800">{entorno.aviso}</p>}
-                  <button type="button" onClick={()=>setIntento(i=>i+1)} className="mt-2 font-semibold text-indigo-600">Actualizar desde OSM</button>
+                  {errorEntorno && <p className="mt-1 text-amber-800">{errorEntorno} Se conserva la vista anterior.</p>}
+                  <button type="button" disabled={cargando} onClick={()=>setIntento(i=>i+1)} className="mt-2 font-semibold text-indigo-600 disabled:opacity-50">{cargando?"Actualizando…":"Actualizar desde OSM"}</button>
                   <a href={entorno.fuente} target="_blank" rel="noopener noreferrer" className="mt-2 block text-[10px] text-indigo-600 hover:underline">{entorno.licencia}</a>
                   <p className="mt-2 text-[10px] text-slate-500">Alturas sin medición: pisos OSM × 3 m; sin pisos: 9 m. Huellas disponibles, cobertura parcial. Anchos de calles ilustrativos. Pasa el cursor por cada edificio para ver su altura.</p>
                   <p className="mt-1 text-[10px] text-slate-500">El centro es una referencia de ubicación. OSM puede incluir una edificación previa en el sitio del proyecto.</p></>}
@@ -157,15 +170,29 @@ function EscenaTerreno({camara,setCamara,altura,pisos,reticula,resaltaTerreno,gr
   camara:Camara;setCamara:React.Dispatch<React.SetStateAction<Camara>>;altura:number;pisos:number|null;reticula:boolean;resaltaTerreno:boolean;grande:boolean;
   entorno?:Entorno;area:number|null;alturaMetros:number|null;verEntorno:boolean;verCalles:boolean;
 }) {
+  const superficie=useRef<HTMLDivElement>(null);
   const arrastre=useRef<{x:number;y:number;id:number}|null>(null);
+  useEffect(()=>{
+    const elemento=superficie.current;
+    if(!elemento)return;
+    const rueda=(e:WheelEvent)=>{
+      // Let the ficha scroll normally until the user explicitly focuses the map.
+      if(!grande && document.activeElement!==elemento)return;
+      e.preventDefault();e.stopPropagation();
+      const delta=limitar(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?300:1),-100,100);
+      setCamara(c=>({...c,zoom:limitar(c.zoom*Math.exp(-delta*0.002),0.6,4)}));
+    };
+    elemento.addEventListener("wheel",rueda,{passive:false});
+    return ()=>elemento.removeEventListener("wheel",rueda);
+  },[grande,setCamara]);
   const {suelo,punto,poligono,caras}=escena(camara,altura);
   const linea=(a:Punto3,b:Punto3)=>{const p=punto(a),q=punto(b);return {x1:p[0],y1:p[1],x2:q[0],y2:q[1]};};
-  return <div tabIndex={0} role="group" aria-label="Vista 3D conceptual. Arrastra o usa las flechas para girar y los signos más o menos para acercar."
+  return <div ref={superficie} tabIndex={0} role="group" aria-label="Vista 3D conceptual. Arrastra o usa las flechas para girar y los signos más o menos para acercar."
     className="h-full w-full cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400 active:cursor-grabbing"
-    onPointerDown={(e)=>{if(e.button!==0)return;e.currentTarget.setPointerCapture(e.pointerId);arrastre.current={x:e.clientX,y:e.clientY,id:e.pointerId};}}
+    onPointerDown={(e)=>{if(e.button!==0)return;e.currentTarget.focus({preventScroll:true});e.currentTarget.setPointerCapture(e.pointerId);arrastre.current={x:e.clientX,y:e.clientY,id:e.pointerId};}}
     onPointerMove={(e)=>{const a=arrastre.current;if(!a||a.id!==e.pointerId)return;const dx=e.clientX-a.x,dy=e.clientY-a.y;arrastre.current={x:e.clientX,y:e.clientY,id:e.pointerId};setCamara((c)=>({...c,giro:c.giro+dx*0.008,elevacion:limitar(c.elevacion+dy*0.006,0.2,1.3)}));}}
     onPointerUp={()=>{arrastre.current=null;}} onPointerCancel={()=>{arrastre.current=null;}} onLostPointerCapture={()=>{arrastre.current=null;}}
-    onKeyDown={(e)=>{const teclas=["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","+","=","-"];if(!teclas.includes(e.key))return;e.preventDefault();setCamara((c)=>({...c,giro:c.giro+(e.key==="ArrowRight"?0.15:e.key==="ArrowLeft"?-0.15:0),elevacion:limitar(c.elevacion+(e.key==="ArrowUp"?0.1:e.key==="ArrowDown"?-0.1:0),0.2,1.3),zoom:limitar(c.zoom+(["+","="].includes(e.key)?0.1:e.key==="-"?-0.1:0),0.6,2.4)}));}}>
+    onKeyDown={(e)=>{const teclas=["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","+","=","-"];if(!teclas.includes(e.key))return;e.preventDefault();setCamara((c)=>({...c,giro:c.giro+(e.key==="ArrowRight"?0.15:e.key==="ArrowLeft"?-0.15:0),elevacion:limitar(c.elevacion+(e.key==="ArrowUp"?0.1:e.key==="ArrowDown"?-0.1:0),0.2,1.3),zoom:limitar(c.zoom+(["+","="].includes(e.key)?0.1:e.key==="-"?-0.1:0),0.6,4)}));}}>
     {entorno ? <EscenaEntorno entorno={entorno} camara={camara} area={area} altura={alturaMetros} edificios={verEntorno} calles={verCalles} reticula={reticula} resaltaTerreno={resaltaTerreno}/>
     : <svg viewBox="0 0 600 370" role="img" aria-label="Terreno plano esquemático y volumen conceptual del proyecto" className="h-full w-full select-none" preserveAspectRatio="xMidYMid meet">
       <polygon points={poligono(suelo)} fill={resaltaTerreno?"#c5e9df":"#e1eee9"} stroke={resaltaTerreno?"#0d9488":"#7eafa2"} strokeWidth={resaltaTerreno?3:1.5}/>

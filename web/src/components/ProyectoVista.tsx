@@ -95,7 +95,8 @@ export default function ProyectoVista() {
           {pestana === "chat" ? (
             <Chat d={d} ocupado={ocupado} hacer={hacer} onSeleccion={setSeleccion} onFicha={() => setPestana("ficha")} />
           ) : (
-            <Ficha d={d} ocupado={ocupado} hacer={hacer} />
+            <Ficha d={d} ocupado={ocupado} hacer={hacer}
+              vistaTerreno={<VisorTerreno key={d.id} d={d} seleccion={seleccion} onSeleccion={setSeleccion}/>} />
           )}
           <div className="border-t border-slate-200 p-3">
             {d.confirmada ? (
@@ -134,7 +135,6 @@ export default function ProyectoVista() {
             vacia={d.ficha.every((c) => c.valor == null)} confirmada={d.confirmada} />
 
           <ActividadAgentes d={d} ocupado={ocupado} seleccion={seleccion} onSeleccion={setSeleccion} />
-          <VisorTerreno key={d.id} d={d} seleccion={seleccion} onSeleccion={setSeleccion} />
 
           {d.aviso && (
             <div className="absolute bottom-16 left-1/2 z-20 max-w-[80%] -translate-x-1/2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 shadow">
