@@ -48,5 +48,5 @@ conserva supuestos que el equipo corrigió), así que no debe usarse como refere
   resoluciones 641/2021 y 4865/2022 la modifican.
 - La capa de zonas típicas del CMN es de 2019; los monumentos son puntos, no polígonos.
 - La capa PRC puede no tener las últimas modificaciones de cada plan; confirmar con la DOM.
-- Cómputo de la segunda revisión del art. 118 y unidad de los 30 días de reclamación.
+- Cómputo de la segunda revisión del art. 118 y unidad de los 30 días que tiene el titular para reclamar (DDU 555 §3.3). Los 40 días hábiles son el plazo de la SEREMI para resolver, no el del titular.
 - Feriados de 2027: 21 de junio, 17 de septiembre y feriados por elecciones.

@@ -14,7 +14,9 @@ Reglas (DDU 555, Circular Ord. N°662):
 - Observaciones: 60 días corridos para subsanar (LGUC art. 116, OGUC 1.4.9).
 - Silencio negativo: no es automático. Vencido el plazo sin resolución, el solicitante puede pedir
   por escrito, con su firma, que se tenga por rechazada; desde ahí corren 30 días para reclamar
-  ante la SEREMI MINVU.
+  ante la SEREMI MINVU (DDU 555 §3.3; unidad corridos/hábiles por verificar en el texto oficial).
+  Aparte, la SEREMI tiene 40 días hábiles para resolver el reclamo (art. 118 bis, según Cuatrecasas):
+  es su plazo, no el del titular.
 - Art. 144: lo mismo vale para la recepción definitiva.
 """
 from __future__ import annotations
@@ -28,7 +30,7 @@ FUENTE = "DDU 555 (Ley 21.826, LGUC art. 118)"
 VIGENCIA = date(2026, 6, 24)
 DIAS_ADMISIBILIDAD = 5
 DIAS_SUBSANAR = 60  # corridos
-DIAS_RECLAMACION = 30
+DIAS_RECLAMACION = 30  # plazo del titular para reclamar; el de la SEREMI para resolver (40 hábiles) es otro
 AVISO = 5  # días hábiles que quedan para pasar a amarillo
 
 TIPOS = ("edificacion", "obra_menor", "recepcion")
@@ -211,7 +213,7 @@ def calcular(
         p.hitos.append(Hito("silencio", "Silencio negativo invocado", fecha_silencio,
                             "La solicitud se tiene por rechazada.", fuente="DDU 555 §3.3"))
         p.hitos.append(Hito("reclamacion", "Vence el plazo para reclamar ante la SEREMI", reclamar,
-                            "30 días desde el escrito de silencio negativo.", fuente="DDU 555 §3.3", por_verificar=True))
+                            "30 días desde el escrito de silencio negativo (plazo del titular). La SEREMI luego tiene 40 días hábiles para resolver.", fuente="DDU 555 §3.3", por_verificar=True))
         _semaforo(p, "silencio negativo", "titular", reclamar, hoy, feriados, corridos=True)
         return p
 
