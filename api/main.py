@@ -17,6 +17,7 @@ load_dotenv(RAIZ / ".env")
 from proyecto import cartera, motor  # noqa: E402
 from proyecto.extraccion import Fragmento, leer_pdf, llm_configurado  # noqa: E402
 from proyecto.ficha import CAMPOS, FUENTE_ARQUITECTO, PRIORIDAD, convertir  # noqa: E402
+from proyecto.organismos import deducidos  # noqa: E402
 from proyecto.titular import mostrar, responder  # noqa: E402
 
 app = FastAPI(title="InfraHack 2026 · Gestor de trámites")
@@ -34,8 +35,17 @@ def detalle(p: cartera.Proyecto) -> dict:
     ficha = p.f
     ok, motivo = ficha.puede_confirmarse()
     campos = []
+    deduc = deducidos(ficha)
     for c in PRIORIDAD:
         d = ficha.datos.get(c)
+        if d is None and c in deduc:
+            v, origen = deduc[c]
+            campos.append({
+                "clave": c, "etiqueta": CAMPOS[c].etiqueta, "unidad": CAMPOS[c].unidad, "grupo": CAMPOS[c].grupo,
+                "tipo": CAMPOS[c].tipo.__name__, "pregunta": CAMPOS[c].pregunta,
+                "valor": mostrar(v), "fuente": origen, "cita": None, "alternativas": [], "deducido": True,
+            })
+            continue
         campos.append({
             "clave": c, "etiqueta": CAMPOS[c].etiqueta, "unidad": CAMPOS[c].unidad, "grupo": CAMPOS[c].grupo,
             "tipo": CAMPOS[c].tipo.__name__, "pregunta": CAMPOS[c].pregunta,
@@ -86,7 +96,7 @@ class Mensaje(BaseModel):
 def mensaje(id: str, m: Mensaje):
     p = _proyecto(id)
     ficha = p.f
-    respuesta = responder(ficha, [Fragmento(m.texto, "conversación")])
+    respuesta = responder(ficha, [Fragmento(m.texto, "conversación")], m.texto, p.mensajes)
     p.ficha = ficha.a_dict()
     p.mensajes += [{"rol": "user", "texto": m.texto}, {"rol": "assistant", "texto": respuesta}]
     return detalle(cartera.guardar(p))
@@ -97,7 +107,8 @@ async def pdf(id: str, archivo: UploadFile = File(...)):
     p = _proyecto(id)
     ficha = p.f
     fragmentos = leer_pdf(archivo.file, archivo.filename)
-    respuesta = responder(ficha, fragmentos) if fragmentos else \
+    respuesta = responder(ficha, fragmentos, f"Subí el documento {archivo.filename}. Revísalo.", p.mensajes) \
+        if fragmentos else \
         f"{archivo.filename} no tiene texto legible (¿es un escaneo?). Cuéntame los datos por aquí."
     p.ficha = ficha.a_dict()
     p.mensajes += [{"rol": "user", "texto": f"📄 Subí {archivo.filename}"}, {"rol": "assistant", "texto": respuesta}]

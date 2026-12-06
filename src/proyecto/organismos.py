@@ -96,7 +96,7 @@ def flujo_imiv(f: Ficha) -> tuple[float | None, str]:
         return flujo, "declarado"
     if f.valor("viviendas") is not None:
         return f.valor("viviendas") * TASA_IMIV_DEPTO, (
-            f"estimado: {_num(f.valor('viviendas'))} viviendas × {TASA_IMIV_DEPTO} veh/h "
+            f"estimado: {_num(f.valor('viviendas'))} viviendas × {str(TASA_IMIV_DEPTO).replace('.', ',')} veh/h "
             "(Res. Ex. MTT 2.625/2020, depto ≤ 50 m²; confirmar con la superficie real)")
     return None, ""
 
@@ -200,6 +200,18 @@ _ORGANISMOS: list[tuple[Callable[[Ficha], Consulta], list[str]]] = [
     (_serviu, ["direccion", "comuna", "abre_vias"]),
     (_te1, ["direccion", "comuna", "superficie_construida_m2"]),
 ]
+
+
+def deducidos(ficha: Ficha) -> dict[str, tuple[object, str]]:
+    """Datos que faltan en la ficha pero que una regla deduce: {clave: (valor, explicación)}."""
+    out: dict[str, tuple[object, str]] = {}
+    if ficha.valor("flujo_hora_punta_veh") is None:
+        flujo, origen = flujo_imiv(ficha)
+        if flujo is not None:
+            out["flujo_hora_punta_veh"] = (flujo, origen)
+    if ficha.valor("zona_saturada") is None and en_rm(ficha.valor("comuna")):
+        out["zona_saturada"] = (True, "deducido: comuna de la RM, zona saturada por MP2,5 (DS 67/2014 MMA)")
+    return out
 
 
 def consulta(nodo: str, ficha: Ficha) -> Consulta | None:

@@ -32,7 +32,7 @@ CAMPOS: dict[str, Campo] = {c.clave: c for c in [
     Campo("superficie_terreno_m2", "Superficie del terreno", float, "proyecto",
           "¿Cuál es la superficie del terreno?", "m²"),
     Campo("flujo_hora_punta_veh", "Flujo vehicular en hora punta", float, "proyecto",
-          "¿Tienes una estimación del flujo vehicular en hora punta (veh/h)? Define si aplica IMIV.",
+          "¿Tienes el flujo vehicular real en hora punta (veh/h)? Si no, lo estimo con las viviendas.",
           "veh/h"),
     Campo("abre_vias", "Abre o modifica vías", bool, "proyecto",
           "¿El proyecto abre o modifica vías públicas?"),
@@ -41,7 +41,7 @@ CAMPOS: dict[str, Campo] = {c.clave: c for c in [
     Campo("zona_saturada", "En zona latente o saturada", bool, "terreno",
           "¿El predio está en zona latente o saturada?"),
     Campo("intersecta_cauce", "Intersecta un cauce", bool, "terreno",
-          "¿El predio toca algún cauce de agua?"),
+          "¿El predio toca algún cauce (canal, estero o quebrada)?"),
 ]}
 
 # Orden en que se le preguntan los faltantes al arquitecto.

@@ -202,9 +202,11 @@ def vista(ficha: Ficha, orq: Orquestador | None, plantilla: Plantilla | None = N
 
     def estado_de(n: Nodo) -> str:
         if n.tipo == "entrada":
-            if n.id == "proyecto":
-                return "aprobado" if ficha.confirmada else "en_curso"
-            return "aprobado" if terreno_ok else "falta_dato"
+            if ficha.confirmada:
+                return "aprobado"
+            if n.id == "terreno" and not terreno_ok:
+                return "falta_dato"
+            return "en_curso"
         a = aplica[n.id][0]
         if a is None:
             return "falta_dato"

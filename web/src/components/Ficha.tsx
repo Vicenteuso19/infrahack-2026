@@ -32,7 +32,7 @@ function Fila({ c, d, ocupado, hacer }: { c: Campo; d: Detalle; ocupado: boolean
 
   const guardar = () => {
     setEditando(false);
-    if (valor.trim() && valor !== c.valor) hacer(() => api.editar(d.id, c.clave, valor));
+    if (valor.trim() && (c.deducido || valor !== c.valor)) hacer(() => api.editar(d.id, c.clave, valor));
   };
 
   return (
@@ -50,11 +50,15 @@ function Fila({ c, d, ocupado, hacer }: { c: Campo; d: Detalle; ocupado: boolean
         ) : (
           <button
             disabled={d.confirmada || ocupado}
-            onClick={() => { setValor(c.valor ?? ""); setEditando(true); }}
+            onClick={() => { setValor(c.deducido ? "" : c.valor ?? ""); setEditando(true); }}
             className="group flex items-center gap-1.5 text-right text-sm font-medium disabled:cursor-default"
             title={d.confirmada ? undefined : "Editar: la fuente pasa a ser tuya"}
           >
-            {c.valor ?? <span className="font-normal text-slate-300">sin dato</span>}
+            {c.valor == null
+              ? <span className="font-normal text-slate-300">sin dato</span>
+              : c.deducido
+                ? <span className="font-normal italic text-slate-500">{c.valor} <span className="not-italic text-[10px]">(deducido)</span></span>
+                : c.valor}
             {!d.confirmada && <Pencil size={11} className="text-slate-300 group-hover:text-slate-600" />}
           </button>
         )}

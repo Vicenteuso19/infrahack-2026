@@ -37,6 +37,7 @@ export type Campo = {
   clave: string; etiqueta: string; unidad: string; grupo: string; tipo: string; pregunta: string;
   valor: string | null; fuente: string | null; cita: string | null;
   alternativas: { valor: string; fuente: string; cita: string }[];
+  deducido?: boolean;
 };
 
 export type Detalle = {
