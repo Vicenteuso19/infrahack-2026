@@ -232,3 +232,37 @@ def plan(ficha: Ficha) -> list[Consulta]:
         consulta.envia, consulta.falta = _antecedentes(ficha, claves)
         consultas.append(consulta)
     return consultas
+
+
+def etiqueta_decision(regla: str, ficha: Ficha, aplica: bool | None) -> str:
+    """Etiqueta corta de la decisión que activa o descarta un trámite, para dibujarla en el grafo."""
+    def si(clave: str) -> str:
+        v = ficha.valor(clave)
+        return "?" if v is None else ("sí" if v else "no")
+
+    if regla == "siempre":
+        return "siempre"
+    if regla == "opcional":
+        return "no declarado"
+    if regla in ("cip", "factibilidad", "te1"):
+        return "siempre"
+    if regla == "imiv":
+        flujo, origen = flujo_imiv(ficha)
+        if flujo is None:
+            return "flujo: ?"
+        categoria = categoria_imiv(flujo)
+        return f"{_num(flujo)} veh/h → {categoria or 'exento'}"
+    if regla == "cmn":
+        return f"zona típica: {si('zona_tipica')}"
+    if regla == "dga_cauce":
+        return f"cauce: {si('intersecta_cauce')}"
+    if regla == "serviu":
+        return f"abre vías: {si('abre_vias')}"
+    if regla == "sea":
+        viv = ficha.valor("viviendas")
+        if aplica is True:
+            return f"{_num(viv)} viv. en zona saturada" if viv and viv >= 300 else "supera umbral DS 40"
+        if aplica is False:
+            return "bajo umbral DS 40"
+        return "faltan datos"
+    return ""

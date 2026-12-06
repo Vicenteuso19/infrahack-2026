@@ -72,8 +72,11 @@ def crear(nombre: str) -> Proyecto:
         "Armo la ficha con la fuente de cada dato y tú la confirmas."}]))
 
 
-def confirmar(p: Proyecto) -> Proyecto:
+def confirmar(p: Proyecto, exigir_decisiones: bool = True) -> Proyecto:
+    """exigir_decisiones=False solo para los casos reales sembrados (historia ya ocurrida)."""
     ficha = p.f
+    if exigir_decisiones and motor.indecisos(ficha):
+        raise ValueError("Falta decidir si aplica: " + ", ".join(motor.indecisos(ficha)))
     ficha.confirmar()
     p.ficha = ficha.a_dict()
     p.aplicables = motor.aplicables(ficha)
@@ -194,7 +197,7 @@ def sembrar(forzar: bool = False) -> None:
                if s.get("conflictos") else "")}])
         guardar(p)
         if s["confirmar"]:
-            p = confirmar(p)
+            p = confirmar(p, exigir_decisiones=False)
             for nodo, meta, nota in s["hitos"]:
                 _avanzar(p, nodo, meta, nota)
             guardar(p)
