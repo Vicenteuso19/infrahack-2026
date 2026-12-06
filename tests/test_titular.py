@@ -1,21 +1,37 @@
-"""Agente titular sin LLM: responde con texto fijo y el pie verificable lo arma el código."""
+"""Agente titular: el texto lo redacta el LLM; las tarjetas verificables las arma el código."""
 from proyecto import titular
 from proyecto.extraccion import Fragmento
 from proyecto.ficha import Ficha
 
 
-def test_sin_llm_responde_con_texto_fijo(monkeypatch):
+def _sin_llm(monkeypatch):
     monkeypatch.setattr(titular, "llm_configurado", lambda: False)
     monkeypatch.setattr("proyecto.extraccion.llm_configurado", lambda: False)
+
+
+def test_sin_llm_responde_con_texto_fijo_y_tarjetas(monkeypatch):
+    _sin_llm(monkeypatch)
     ficha = Ficha()
     r = titular.responder(ficha, [Fragmento("Edificio de 80 departamentos en la comuna de Providencia.", "conversación")],
                           "hola", [])
-    assert "Redacción: texto fijo" in r
-    assert "Anoté:" in r and "Viviendas: 80" in r
-    assert "Deduje" in r  # flujo IMIV estimado con las viviendas
-    assert "Define si aplica IMIV" not in r
+    assert r["meta"]["redaccion"] == "texto fijo"
+    assert {a["clave"] for a in r["anotados"]} >= {"viviendas", "comuna"}
+    assert {x["clave"] for x in r["deducidos"]} == {"flujo_hora_punta_veh", "zona_saturada"}
+    assert any(t["id"] == "imiv" for t in r["tramites"]["activados"])
+    assert len(r["preguntas"]) <= 2
 
 
-def test_pie_no_llega_al_historial():
-    texto = "Hola" + titular._pie({"anotados": []}, "llm", "llm")
-    assert titular._sin_pie(texto) == "Hola"
+def test_boton_si_no_entra_a_la_ficha(monkeypatch):
+    _sin_llm(monkeypatch)
+    ficha = Ficha()
+    titular.responder(ficha, [Fragmento("Edificio de 80 departamentos en la comuna de Providencia.", "conversación")])
+    r = titular.responder(ficha, [], "cauce → No", [],
+                          [titular.respuesta_directa("intersecta_cauce", False, "¿El predio toca algún cauce?")])
+    assert ficha.valor("intersecta_cauce") is False
+    assert any(t["id"] == "dga_cauce" for t in r["tramites"]["descartados"])
+
+
+def test_ficha_vacia_no_interroga(monkeypatch):
+    _sin_llm(monkeypatch)
+    r = titular.responder(Ficha(), [Fragmento("hola", "conversación")], "hola", [])
+    assert r["preguntas"] == [] and not r["completa"]

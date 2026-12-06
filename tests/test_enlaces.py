@@ -125,10 +125,12 @@ def test_chat_con_link_llena_la_ficha_con_la_pagina(tmp_path, monkeypatch):
     c = TestClient(main.app)
     pid = c.post("/api/proyectos", json={"nombre": "Prueba link"}).json()["id"]
     d = c.post(f"/api/proyectos/{pid}/mensaje", json={"texto": f"Te paso la RCA: {LINK}"}).json()
-    ultimo = d["mensajes"][-1]["texto"]
-    assert ultimo.startswith("🔗 Leí **RCA Tangata Manu** con Firecrawl")
+    lecturas = d["mensajes"][-1]["lecturas"]
+    assert lecturas[0].startswith("🔗 Leí **RCA Tangata Manu** con Firecrawl")
     viviendas = next(x for x in d["ficha"] if x["clave"] == "viviendas")
     assert viviendas["valor"] == "352" and viviendas["fuente"] == "RCA Tangata Manu, p. 3"
 
     d = c.post(f"/api/proyectos/{pid}/mensaje", json={"texto": "https://sitio.cl/roto.pdf"}).json()
-    assert "No pude leer https://sitio.cl/roto.pdf" in d["mensajes"][-1]["texto"]
+    ultimo = d["mensajes"][-1]
+    assert "No pude leer https://sitio.cl/roto.pdf" in ultimo["lecturas"][0]
+    assert "No pude leer el documento del link" in ultimo["texto"]
