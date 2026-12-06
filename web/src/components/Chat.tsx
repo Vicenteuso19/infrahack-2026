@@ -1,0 +1,280 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import {
+  AlertTriangle, Bot, Check, ChevronDown, CircleHelp, FileUp, Info, Minus, Plus, SendHorizontal, Sparkles,
+} from "lucide-react";
+import { api, type Detalle, type Mensaje } from "@/lib/api";
+import { ESTADOS } from "@/lib/estados";
+
+type Pendiente = { texto: string; sobre?: string; pdf?: boolean };
+
+export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
+  d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => Promise<void>;
+  onSeleccion: (id: string) => void; onFicha: () => void;
+}) {
+  const [texto, setTexto] = useState("");
+  const [pendiente, setPendiente] = useState<Pendiente | null>(null);
+  const fin = useRef<HTMLDivElement>(null);
+  const archivo = useRef<HTMLInputElement>(null);
+  const entrada = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    fin.current?.scrollIntoView({ behavior: "smooth" });
+  }, [d.mensajes.length, pendiente]);
+
+  async function con(p: Pendiente, f: () => Promise<Detalle>) {
+    setPendiente(p);
+    await hacer(f);
+    setPendiente(null);
+  }
+
+  const enviar = (t: string) => {
+    if (!t.trim() || ocupado) return;
+    setTexto("");
+    con({ texto: t }, () => api.mensaje(d.id, t));
+  };
+
+  const ultimo = d.mensajes.length - 1;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-slate-50/60">
+      <div className="flex-1 space-y-5 overflow-auto px-4 py-5">
+        {d.mensajes.map((m, i) =>
+          m.rol === "user" ? (
+            <Usuario key={i} texto={m.texto} sobre={m.sobre} />
+          ) : (
+            <Agente
+              key={i} m={m} ultimo={i === ultimo && !pendiente}
+              activo={!d.confirmada && !ocupado}
+              onSeleccion={onSeleccion} onFicha={onFicha}
+              onSiNo={(clave, valor, pregunta) =>
+                con({ texto: valor ? "Sí" : "No", sobre: pregunta }, () => api.responder(d.id, clave, valor))}
+              onEscribir={() => entrada.current?.focus()}
+            />
+          ),
+        )}
+        {pendiente && (
+          <>
+            <Usuario texto={pendiente.texto} sobre={pendiente.sobre} />
+            <Escribiendo pdf={pendiente.pdf} />
+          </>
+        )}
+        <div ref={fin} />
+      </div>
+
+      {!d.confirmada ? (
+        <div className="border-t border-slate-200 bg-white p-3">
+          {!d.llm && <p className="mb-2 text-[11px] text-amber-700">Sin LLM configurado: la extracción usa reglas simples.</p>}
+          <form onSubmit={(e) => { e.preventDefault(); enviar(texto); }} className="flex gap-2">
+            <button
+              type="button" onClick={() => archivo.current?.click()} disabled={ocupado}
+              className="rounded-xl border border-slate-300 p-2.5 text-slate-600 hover:bg-slate-50 disabled:opacity-40" title="Subir PDF"
+            >
+              <FileUp size={18} />
+            </button>
+            <input
+              ref={archivo} type="file" accept="application/pdf" className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) con({ texto: `📄 ${f.name}`, pdf: true }, () => api.pdf(d.id, f));
+                e.target.value = "";
+              }}
+            />
+            <input
+              ref={entrada} value={texto} onChange={(e) => setTexto(e.target.value)} disabled={ocupado}
+              placeholder={ocupado ? "El agente está respondiendo…" : "Escríbele al agente…"}
+              className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-slate-500 disabled:bg-slate-50"
+            />
+            <button disabled={ocupado || !texto.trim()} className="rounded-xl bg-slate-900 p-2.5 text-white disabled:opacity-30">
+              <SendHorizontal size={18} />
+            </button>
+          </form>
+          {d.mensajes.length <= 1 && !pendiente && (
+            <button
+              onClick={() => enviar("Es un edificio residencial de 12 pisos en Av. Providencia 1234, comuna de Providencia. Tiene 80 departamentos y 90 estacionamientos, con una superficie construida de 9.600 m2. El terreno de 1.800 m2 está en zona típica. No abre vías.")}
+              className="mt-2 text-xs text-blue-700 hover:underline"
+            >
+              Usar descripción de ejemplo
+            </button>
+          )}
+        </div>
+      ) : (
+        <p className="border-t border-slate-200 bg-white p-3 text-xs" style={{ color: ESTADOS.aprobado.texto }}>
+          La ficha está confirmada. Las preguntas de los agentes llegan aquí.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- piezas
+
+function Usuario({ texto, sobre }: { texto: string; sobre?: string }) {
+  return (
+    <div className="flex flex-col items-end gap-1">
+      {sobre && <span className="max-w-[85%] truncate text-[11px] text-slate-400">↳ {sobre}</span>}
+      <div className="max-w-[85%] rounded-2xl rounded-br-md bg-slate-900 px-3.5 py-2 text-sm text-white shadow-sm">
+        {texto}
+      </div>
+    </div>
+  );
+}
+
+function Avatar() {
+  return (
+    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm">
+      <Bot size={15} />
+    </span>
+  );
+}
+
+function Escribiendo({ pdf }: { pdf?: boolean }) {
+  return (
+    <div className="flex items-end gap-2">
+      <Avatar />
+      <div className="rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 shadow-sm">
+        <div className="flex items-center gap-1">
+          {[0, 150, 300].map((ms) => (
+            <span key={ms} className="h-2 w-2 animate-bounce rounded-full bg-slate-400" style={{ animationDelay: `${ms}ms` }} />
+          ))}
+        </div>
+        <div className="mt-1.5 text-[11px] text-slate-400">{pdf ? "Leyendo el PDF…" : "Leyendo y revisando las reglas…"}</div>
+      </div>
+    </div>
+  );
+}
+
+function Agente({ m, ultimo, activo, onSeleccion, onFicha, onSiNo, onEscribir }: {
+  m: Mensaje; ultimo: boolean; activo: boolean;
+  onSeleccion: (id: string) => void; onFicha: () => void;
+  onSiNo: (clave: string, valor: boolean, pregunta: string) => void; onEscribir: () => void;
+}) {
+  const t = m.tramites;
+  const hayTramites = t && (t.activados.length > 0 || t.descartados.length > 0);
+  return (
+    <div className="flex items-start gap-2">
+      <Avatar />
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+          <span className="font-medium text-slate-500">Agente titular</span>
+          {m.meta && (
+            <span title={`Extracción: ${m.meta.extraccion} · Redacción: ${m.meta.redaccion}`} className="cursor-help">
+              <Sparkles size={11} className={m.meta.redaccion === "llm" ? "text-indigo-400" : "text-slate-300"} />
+            </span>
+          )}
+        </div>
+
+        <div className="markdown rounded-2xl rounded-tl-md border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm">
+          <ReactMarkdown>{m.texto}</ReactMarkdown>
+        </div>
+
+        {m.anotados && m.anotados.length > 0 && (
+          <details open={ultimo} className="group rounded-xl border border-slate-200 bg-white text-xs shadow-sm">
+            <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 font-medium text-slate-700">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-green-600 text-white"><Check size={10} strokeWidth={3} /></span>
+              Anoté {m.anotados.length} {m.anotados.length === 1 ? "dato" : "datos"}
+              <span className="ml-auto font-normal text-slate-400">{m.anotados[0].fuente}</span>
+              <ChevronDown size={14} className="text-slate-400 transition group-open:rotate-180" />
+            </summary>
+            <dl className="divide-y divide-slate-100 border-t border-slate-100">
+              {m.anotados.map((a) => (
+                <div key={a.clave} className="flex items-center justify-between gap-3 px-3 py-1.5" title={a.cita ? `“${a.cita}”` : undefined}>
+                  <dt className="text-slate-500">{a.dato}</dt>
+                  <dd className="font-medium text-slate-900">{a.valor}{a.unidad ? ` ${a.unidad}` : ""}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        )}
+
+        {m.deducidos && m.deducidos.length > 0 && (
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 text-xs">
+            <div className="flex items-center gap-2 px-3 pt-2 font-medium text-indigo-900">
+              <Sparkles size={13} /> Deduje {m.deducidos.length === 1 ? "un dato" : `${m.deducidos.length} datos`}
+              <span className="ml-auto font-normal text-indigo-500">puedes corregirlos en la Ficha</span>
+            </div>
+            <div className="space-y-1.5 px-3 py-2">
+              {m.deducidos.map((x) => (
+                <div key={x.clave}>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-indigo-800">{x.dato}</span>
+                    <span className="font-semibold text-indigo-950">{x.valor}{x.unidad ? ` ${x.unidad}` : ""}</span>
+                  </div>
+                  <div className="flex gap-1 text-[11px] leading-snug text-indigo-500"><Info size={11} className="mt-0.5 shrink-0" />{x.como}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {hayTramites && (
+          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-sm">
+            <div className="mb-1.5 font-medium text-slate-700">Trámites</div>
+            <div className="flex flex-wrap gap-1.5">
+              {t!.activados.map((x) => (
+                <button
+                  key={x.id} onClick={() => onSeleccion(x.id)} title={x.motivo}
+                  className="flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-green-800 hover:border-green-400"
+                >
+                  <Plus size={11} strokeWidth={3} /> {x.tramite}
+                </button>
+              ))}
+              {t!.descartados.map((x) => (
+                <button
+                  key={x.id} onClick={() => onSeleccion(x.id)} title={x.motivo}
+                  className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-400 line-through hover:border-slate-400"
+                >
+                  <Minus size={11} strokeWidth={3} /> {x.tramite}
+                </button>
+              ))}
+            </div>
+            <div className="mt-1.5 text-[10px] text-slate-400">Clic para verlo en el grafo · lo decide una regla, no el modelo</div>
+          </div>
+        )}
+
+        {m.conflictos && m.conflictos.length > 0 && ultimo && (
+          <button onClick={onFicha} className="flex w-full items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-left text-xs text-amber-900 hover:border-amber-500">
+            <AlertTriangle size={14} className="shrink-0" />
+            <span>No calza entre documentos: <b>{m.conflictos.join(", ")}</b>. Elige el correcto en la Ficha →</span>
+          </button>
+        )}
+
+        {ultimo && m.preguntas && m.preguntas.length > 0 && (
+          <div className="space-y-2">
+            {m.preguntas.map((p) => (
+              <div key={p.clave} className="rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2.5 text-sm">
+                <div className="flex gap-2 text-blue-950">
+                  <CircleHelp size={16} className="mt-0.5 shrink-0 text-blue-500" />
+                  <div className="min-w-0 flex-1">
+                    <div>{p.texto}</div>
+                    {p.para && <div className="mt-0.5 text-[11px] text-blue-600">Para saber si aplica {p.para}</div>}
+                  </div>
+                </div>
+                {activo && (
+                  <div className="mt-2 flex gap-2 pl-6">
+                    {p.tipo === "bool" ? (
+                      <>
+                        <button onClick={() => onSiNo(p.clave, true, p.texto)} className="rounded-lg border border-blue-300 bg-white px-3.5 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100">Sí</button>
+                        <button onClick={() => onSiNo(p.clave, false, p.texto)} className="rounded-lg border border-blue-300 bg-white px-3.5 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100">No</button>
+                      </>
+                    ) : (
+                      <button onClick={onEscribir} className="rounded-lg border border-blue-300 bg-white px-3 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100">Responder abajo ↓</button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {ultimo && m.completa && (
+          <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-800">
+            <Check size={14} /> Ficha completa: revísala y pulsa <b>Confirmar ficha</b> abajo.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -19,7 +19,7 @@ from proyecto import cartera, motor, predio  # noqa: E402
 from proyecto.extraccion import Fragmento, leer_pdf, llm_configurado  # noqa: E402
 from proyecto.ficha import CAMPOS, FUENTE_ARQUITECTO, PRIORIDAD, convertir  # noqa: E402
 from proyecto.organismos import deducidos  # noqa: E402
-from proyecto.titular import mostrar, responder  # noqa: E402
+from proyecto.titular import mostrar, responder, respuesta_directa  # noqa: E402
 
 app = FastAPI(title="InfraHack 2026 · Gestor de trámites")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -100,7 +100,30 @@ def mensaje(id: str, m: Mensaje):
     ficha = p.f
     respuesta = responder(ficha, [Fragmento(m.texto, "conversación")], m.texto, p.mensajes)
     p.ficha = ficha.a_dict()
-    p.mensajes += [{"rol": "user", "texto": m.texto}, {"rol": "assistant", "texto": respuesta}]
+    p.mensajes += [{"rol": "user", "texto": m.texto}, respuesta]
+    return detalle(cartera.guardar(p))
+
+
+class Respuesta(BaseModel):
+    clave: str
+    valor: bool
+
+
+@app.post("/api/proyectos/{id}/respuesta")
+def respuesta_rapida(id: str, r: Respuesta):
+    """Botones Sí/No de las preguntas del agente titular."""
+    if r.clave not in CAMPOS or CAMPOS[r.clave].tipo is not bool:
+        raise HTTPException(400, "solo se responden con botón las preguntas de sí o no")
+    p = _proyecto(id)
+    if p.f.confirmada:
+        raise HTTPException(409, "la ficha ya está confirmada")
+    ficha = p.f
+    pregunta = CAMPOS[r.clave].pregunta
+    texto = "Sí" if r.valor else "No"
+    respuesta = responder(ficha, [], f"{pregunta} → {texto}", p.mensajes,
+                          [respuesta_directa(r.clave, r.valor, pregunta)])
+    p.ficha = ficha.a_dict()
+    p.mensajes += [{"rol": "user", "texto": texto, "sobre": pregunta}, respuesta]
     return detalle(cartera.guardar(p))
 
 
@@ -109,11 +132,13 @@ async def pdf(id: str, archivo: UploadFile = File(...)):
     p = _proyecto(id)
     ficha = p.f
     fragmentos = leer_pdf(archivo.file, archivo.filename)
-    respuesta = responder(ficha, fragmentos, f"Subí el documento {archivo.filename}. Revísalo.", p.mensajes) \
-        if fragmentos else \
-        f"{archivo.filename} no tiene texto legible (¿es un escaneo?). Cuéntame los datos por aquí."
+    if fragmentos:
+        respuesta = responder(ficha, fragmentos, f"Subí el documento {archivo.filename}. Revísalo.", p.mensajes)
+    else:
+        respuesta = {"rol": "assistant",
+                     "texto": f"{archivo.filename} no tiene texto legible (¿es un escaneo?). Cuéntame los datos por aquí."}
     p.ficha = ficha.a_dict()
-    p.mensajes += [{"rol": "user", "texto": f"📄 Subí {archivo.filename}"}, {"rol": "assistant", "texto": respuesta}]
+    p.mensajes += [{"rol": "user", "texto": f"📄 Subí {archivo.filename}"}, respuesta]
     return detalle(cartera.guardar(p))
 
 

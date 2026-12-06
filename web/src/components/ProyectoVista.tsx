@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import { Activity, ArrowLeft, CheckCircle2, FileUp, Lock, MessageSquare, SendHorizontal, Table2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Activity, ArrowLeft, CheckCircle2, Lock, MessageSquare, Table2 } from "lucide-react";
 import { api, type Detalle } from "@/lib/api";
-import { ESTADOS } from "@/lib/estados";
+import Chat from "./Chat";
 import Grafo, { Leyenda } from "./Grafo";
 import PanelNodo from "./PanelNodo";
 import Ficha from "./Ficha";
@@ -82,7 +81,7 @@ export default function ProyectoVista() {
             </Pestana>
           </div>
           {pestana === "chat" ? (
-            <Chat d={d} ocupado={ocupado} hacer={hacer} />
+            <Chat d={d} ocupado={ocupado} hacer={hacer} onSeleccion={setSeleccion} onFicha={() => setPestana("ficha")} />
           ) : (
             <Ficha d={d} ocupado={ocupado} hacer={hacer} />
           )}
@@ -169,73 +168,5 @@ function Pestana({ activa, onClick, icono, children }: { activa: boolean; onClic
     >
       {icono} {children}
     </button>
-  );
-}
-
-function Chat({ d, ocupado, hacer }: { d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => void }) {
-  const [texto, setTexto] = useState("");
-  const fin = useRef<HTMLDivElement>(null);
-  const archivo = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    fin.current?.scrollIntoView({ behavior: "smooth" });
-  }, [d.mensajes.length]);
-
-  const enviar = (t: string) => {
-    if (!t.trim()) return;
-    setTexto("");
-    hacer(() => api.mensaje(d.id, t));
-  };
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex-1 space-y-3 overflow-auto p-4">
-        {d.mensajes.map((m, i) => (
-          <div key={i} className={`flex ${m.rol === "user" ? "justify-end" : ""}`}>
-            <div
-              className={`markdown max-w-[90%] rounded-2xl px-3.5 py-2 text-sm ${m.rol === "user" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-800"}`}
-            >
-              <ReactMarkdown>{m.texto}</ReactMarkdown>
-            </div>
-          </div>
-        ))}
-        {ocupado && <div className="text-xs text-slate-400">El agente titular está leyendo…</div>}
-        <div ref={fin} />
-      </div>
-      {!d.confirmada && (
-        <div className="border-t border-slate-200 p-3">
-          {!d.llm && <p className="mb-2 text-[11px] text-amber-700">Sin LLM configurado: la extracción usa reglas simples.</p>}
-          <form onSubmit={(e) => { e.preventDefault(); enviar(texto); }} className="flex gap-2">
-            <button type="button" onClick={() => archivo.current?.click()} className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50" title="Subir PDF">
-              <FileUp size={18} />
-            </button>
-            <input
-              ref={archivo} type="file" accept="application/pdf" className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) hacer(() => api.pdf(d.id, f)); e.target.value = ""; }}
-            />
-            <input
-              value={texto} onChange={(e) => setTexto(e.target.value)} disabled={ocupado}
-              placeholder="Ej.: edificio de 12 pisos en Providencia…"
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
-            />
-            <button disabled={ocupado || !texto.trim()} className="rounded-lg bg-slate-900 p-2 text-white disabled:opacity-40">
-              <SendHorizontal size={18} />
-            </button>
-          </form>
-          {d.mensajes.length <= 1 && (
-            <button
-              onClick={() => enviar("Es un edificio residencial de 12 pisos en Av. Providencia 1234, comuna de Providencia. Tiene 80 departamentos y 90 estacionamientos, con una superficie construida de 9.600 m2. El terreno de 1.800 m2 está en zona típica. No abre vías.")}
-              className="mt-2 text-xs text-blue-700 hover:underline"
-            >
-              Usar descripción de ejemplo
-            </button>
-          )}
-        </div>
-      )}
-      {d.confirmada && (
-        <p className="border-t border-slate-200 p-3 text-xs" style={{ color: ESTADOS.aprobado.texto }}>
-          La ficha está confirmada. Las preguntas de los agentes llegan aquí.
-        </p>
-      )}
-    </div>
   );
 }
