@@ -23,7 +23,8 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, Send, interrupt
 
 from .ficha import CAMPOS, Ficha
-from .organismos import consulta
+from . import carpeta
+from .organismos import consulta, etiqueta_decision
 from .plantilla import BLOQUEAN, Nodo, Plantilla, cargar, catalogo
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -41,6 +42,12 @@ def evaluar(nodo: Nodo, ficha: Ficha) -> tuple[bool | None, str]:
     if c is None:
         return None, f"Sin regla para {nodo.regla}."
     return c.aplica, c.regla
+
+
+def indecisos(ficha: Ficha, plantilla: Plantilla | None = None) -> list[str]:
+    """Trámites que aún no se sabe si aplican porque falta un dato."""
+    plantilla = plantilla or cargar()
+    return [n.nombre for n in plantilla.tramites() if evaluar(n, ficha)[0] is None]
 
 
 def aplicables(ficha: Ficha, plantilla: Plantilla | None = None) -> list[str]:
@@ -224,14 +231,17 @@ def vista(ficha: Ficha, orq: Orquestador | None, plantilla: Plantilla | None = N
         bloqueado = [p for p in sorted(pred[n.id])
                      if plantilla.nodo(p).tipo == "tramite" and aplica[p][0] is True
                      and estados.get(p) != "aprobado"] if e == "pendiente" else []
+        prop = propuestas.get(n.id) or (
+            propuesta(n, ficha, {}) if n.tipo == "tramite" and aplica[n.id][0] else None)
         nodos.append({
             **n.model_dump(), "estado": e,
             "aplica": True if n.tipo == "entrada" else aplica[n.id][0],
             "motivo": "Dato de entrada" if n.tipo == "entrada" else aplica[n.id][1],
+            "decision": None if n.tipo == "entrada" else etiqueta_decision(n.regla, ficha, aplica[n.id][0]),
             "bloqueado_por": bloqueado,
             "observaciones": observaciones.get(n.id, []),
-            "propuesta": propuestas.get(n.id) or (
-                propuesta(n, ficha, {}) if n.tipo == "tramite" and aplica[n.id][0] else None),
+            "propuesta": prop,
+            "carpeta": carpeta.armar(n, ficha, prop, e, observaciones.get(n.id, [])) if prop else None,
         })
     vivos = {x["id"] for x in nodos if x["estado"] != "descartado"}
     aristas = [{**a.model_dump(), "activa": a.origen in vivos and a.destino in vivos}

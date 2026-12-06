@@ -34,6 +34,8 @@ def _proyecto(id: str) -> cartera.Proyecto:
 def detalle(p: cartera.Proyecto) -> dict:
     ficha = p.f
     ok, motivo = ficha.puede_confirmarse()
+    if ok and not ficha.confirmada and motor.indecisos(ficha):
+        ok, motivo = False, "Falta decidir si aplica: " + ", ".join(motor.indecisos(ficha))
     campos = []
     deduc = deducidos(ficha)
     for c in PRIORIDAD:
