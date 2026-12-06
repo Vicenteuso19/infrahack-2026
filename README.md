@@ -11,6 +11,7 @@ Proponemos un *grafo de trámites* para proyectos de edificación en Chile, oper
 | [docs/reto.md](docs/reto.md) | El reto del track (CChC) y el foco que elegimos |
 | [docs/investigacion.md](docs/investigacion.md) | Resumen de la investigación: plazos reales, leyes, plataformas existentes, requisitos por organismo y escalabilidad |
 | [docs/solucion.md](docs/solucion.md) | La solución: grafo de trámites + sistema multiagente, rol de Revi, flujo de ejemplo |
+| [docs/paso1.md](docs/paso1.md) | Paso 1: el arquitecto describe su proyecto una vez y se genera la ficha con fuentes y las consultas por organismo |
 | [docs/piloto.md](docs/piloto.md) | Piloto (Providencia + Maipú), métricas, escalabilidad, arquitectura, demo y hoja de ruta |
 | [docs/data/grafo_residencial.csv](docs/data/grafo_residencial.csv) | Nodos y aristas iniciales del grafo para un edificio residencial urbano |
 
