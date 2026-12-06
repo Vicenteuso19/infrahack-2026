@@ -12,6 +12,7 @@ import PanelEntrada from "./PanelEntrada";
 import Ficha from "./Ficha";
 import Marca from "./Marca";
 import ActividadAgentes from "./ActividadAgentes";
+import VisorTerreno from "./VisorTerreno";
 
 export default function ProyectoVista() {
   const { id } = useParams<{ id: string }>();
@@ -123,6 +124,7 @@ export default function ProyectoVista() {
             vacia={d.ficha.every((c) => c.valor == null)} confirmada={d.confirmada} />
 
           <ActividadAgentes d={d} ocupado={ocupado} seleccion={seleccion} onSeleccion={setSeleccion} />
+          <VisorTerreno key={d.id} d={d} seleccion={seleccion} onSeleccion={setSeleccion} />
 
           {error && (
             <div className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 shadow">
