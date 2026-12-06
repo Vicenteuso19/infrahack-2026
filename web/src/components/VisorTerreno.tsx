@@ -31,7 +31,7 @@ export default function VisorTerreno({ d, seleccion, onSeleccion }: { d: Detalle
   const nodo = d.grafo.nodos.find((n)=>n.id===seleccion);
   const resaltaTerreno = !!seleccion && ["terreno","normas_prc","cip","cmn","dga_cauce"].includes(seleccion);
   const ubicacion = ubicacionProyecto(d.resumen.direccion ?? "",d.resumen.comuna ?? "");
-  const siiActual = d.predio && d.predio.consulta.comuna.toLocaleLowerCase("es") === (d.resumen.comuna ?? "").toLocaleLowerCase("es")
+  const siiActual = d.predio && d.predio.consulta.comuna?.toLocaleLowerCase("es") === (d.resumen.comuna ?? "").toLocaleLowerCase("es")
     && d.predio.consulta.rol === campo("rol_sii")?.valor;
   const coords = siiActual ? d.predio?.coordenadas : null;
   const sinConflictos = !["direccion","comuna","rol_sii"].some(c=>campo(c)?.alternativas.length);
