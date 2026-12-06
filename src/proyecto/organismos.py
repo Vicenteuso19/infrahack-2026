@@ -1,0 +1,177 @@
+"""Con la ficha confirmada: qué trámite aplica ante cada organismo y qué preguntarle.
+
+Todo aquí es código determinístico y auditable: el LLM no decide si un trámite
+aplica. Umbrales tomados de docs/investigacion.md.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Callable
+
+from .ficha import CAMPOS, Ficha
+
+
+@dataclass
+class Consulta:
+    nodo: str  # id del nodo en docs/data/grafo_residencial.csv
+    organismo: str
+    tramite: str
+    aplica: bool | None  # None: falta un dato para decidir
+    regla: str  # por qué aplica o no, en una línea
+    pregunta: str | None = None  # lo que se le envía al organismo si aplica
+    envia: list[tuple[str, object, str]] = field(default_factory=list)  # (dato, valor, fuente)
+    falta: list[str] = field(default_factory=list)  # claves de la ficha que faltan
+
+
+def _antecedentes(ficha: Ficha, claves: list[str]) -> tuple[list, list]:
+    envia, falta = [], []
+    for clave in claves:
+        dato = ficha.datos.get(clave)
+        if dato is None:
+            falta.append(clave)
+        else:
+            envia.append((CAMPOS[clave].etiqueta, dato.valor, dato.fuente))
+    return envia, falta
+
+
+def _predio(f: Ficha) -> str:
+    texto = f"{f.valor('direccion') or '[dirección]'}, {f.valor('comuna') or '[comuna]'}"
+    return texto + (f", rol {f.valor('rol_sii')}" if f.valor("rol_sii") else "")
+
+
+def _num(valor) -> str:
+    return f"{valor:,.0f}".replace(",", ".") if isinstance(valor, (int, float)) else "[?]"
+
+
+# ---------------------------------------------------------------- reglas por organismo
+
+def _cip(f: Ficha) -> Consulta:
+    return Consulta("cip", "DOM", "Certificado de Informaciones Previas", True,
+                    "Siempre: el CIP alimenta a todos los demás trámites.",
+                    f"Solicito el Certificado de Informaciones Previas del predio en {_predio(f)}.")
+
+
+def _factibilidad(f: Ficha) -> Consulta:
+    return Consulta("factibilidad", "Empresa sanitaria", "Certificado de factibilidad", True,
+                    "Siempre en zona urbana.",
+                    f"¿Existe factibilidad de agua potable y alcantarillado para un proyecto "
+                    f"{f.valor('uso') or ''} de {_num(f.valor('viviendas'))} viviendas en {_predio(f)}?")
+
+
+def categoria_imiv(flujo: float) -> str | None:
+    """Categoría IMIV por flujo vehicular en hora punta (veh/h). None si está exento."""
+    if flujo < 20:
+        return None
+    if flujo <= 80:
+        return "básico"
+    if flujo <= 250:
+        return "intermedio"
+    return "mayor"
+
+
+def _imiv(f: Ficha) -> Consulta:
+    nodo, org, tram = "imiv", "SEREMITT / Dirección de Tránsito", "IMIV en SEIM"
+    flujo = f.valor("flujo_hora_punta_veh")
+    if flujo is None:
+        return Consulta(nodo, org, tram, None, "Falta el flujo vehicular en hora punta para decidir.")
+    categoria = categoria_imiv(flujo)
+    if categoria is None:
+        return Consulta(nodo, org, tram, False, f"Exento: {_num(flujo)} veh/h es menos de 20 en hora punta.")
+    return Consulta(nodo, org, tram, True,
+                    f"IMIV {categoria}: {_num(flujo)} veh/h en hora punta.",
+                    f"Ingreso de IMIV {categoria} para {_num(f.valor('viviendas'))} viviendas y "
+                    f"{_num(f.valor('estacionamientos'))} estacionamientos en {_predio(f)}, "
+                    f"con flujo estimado de {_num(flujo)} veh/h en hora punta.")
+
+
+def _sea(f: Ficha) -> Consulta:
+    nodo, org, tram = "sea", "SEA", "DIA o EIA"
+    nota = " (art. 3 h.1 DS 40; confirmar vigencia)"
+    umbrales = [("viviendas", 300, "≥ 300 viviendas"),
+                ("superficie_terreno_m2", 70_000, "≥ 7 ha"),
+                ("estacionamientos", 1_000, "≥ 1.000 estacionamientos")]
+    superados = [txt for clave, limite, txt in umbrales
+                 if f.valor(clave) is not None and f.valor(clave) >= limite]
+    desconocidos = [clave for clave, _, _ in umbrales if f.valor(clave) is None]
+    saturada = f.valor("zona_saturada")
+
+    if not superados:
+        if desconocidos:
+            return Consulta(nodo, org, tram, None,
+                            "No se puede descartar: faltan " +
+                            ", ".join(CAMPOS[c].etiqueta.lower() for c in desconocidos) + nota)
+        return Consulta(nodo, org, tram, False, "No aplica: no supera ningún umbral" + nota)
+    if saturada is False:
+        return Consulta(nodo, org, tram, False,
+                        f"No aplica: supera {', '.join(superados)} pero no está en zona latente o saturada" + nota)
+    if saturada is None:
+        return Consulta(nodo, org, tram, None,
+                        f"Supera {', '.join(superados)}: falta saber si está en zona latente o saturada" + nota)
+    return Consulta(nodo, org, tram, True,
+                    f"Aplica: zona latente o saturada y {', '.join(superados)}" + nota,
+                    f"Consulta de ingreso al SEIA para proyecto de {_num(f.valor('viviendas'))} viviendas "
+                    f"en {_predio(f)}, en zona latente o saturada.")
+
+
+def _por_condicion(nodo: str, organismo: str, tramite: str, clave: str,
+                   si: str, no: str, falta: str, pregunta: Callable[[Ficha], str]):
+    def regla(f: Ficha) -> Consulta:
+        valor = f.valor(clave)
+        if valor is None:
+            return Consulta(nodo, organismo, tramite, None, falta)
+        if not valor:
+            return Consulta(nodo, organismo, tramite, False, no)
+        return Consulta(nodo, organismo, tramite, True, si, pregunta(f))
+    return regla
+
+
+_cmn = _por_condicion(
+    "cmn", "CMN", "Autorización en zona típica o monumento", "zona_tipica",
+    "Aplica: el predio está en zona típica o es monumento.",
+    "No aplica: el predio no está en zona típica ni es monumento.",
+    "Pendiente: consultar la capa CMN con la ubicación del predio.",
+    lambda f: f"Solicito autorización para intervenir en zona típica: edificio de "
+              f"{_num(f.valor('pisos'))} pisos en {_predio(f)}.")
+
+_dga = _por_condicion(
+    "dga_cauce", "DGA", "Modificación de cauce", "intersecta_cauce",
+    "Aplica: el predio intersecta un cauce.",
+    "No aplica: el predio no toca cauces.",
+    "Pendiente: verificar si el predio toca un cauce.",
+    lambda f: f"Solicito aprobación de modificación de cauce para el proyecto en {_predio(f)}.")
+
+_serviu = _por_condicion(
+    "serviu", "SERVIU", "Pavimentación y aguas lluvias", "abre_vias",
+    "Aplica después del permiso: el proyecto abre o modifica vías.",
+    "No aplica: el proyecto no abre ni modifica vías.",
+    "Falta saber si el proyecto abre o modifica vías.",
+    lambda f: f"Revisión de proyecto de pavimentación y aguas lluvias para {_predio(f)}.")
+
+
+def _te1(f: Ficha) -> Consulta:
+    return Consulta("te1", "SEC", "Declaración eléctrica TE1", True,
+                    "Siempre que hay instalación eléctrica; se declara antes de la recepción.",
+                    f"Declaración TE1 de la instalación eléctrica del edificio en {_predio(f)}.")
+
+
+# Qué datos de la ficha necesita cada organismo para su paquete.
+_ORGANISMOS: list[tuple[Callable[[Ficha], Consulta], list[str]]] = [
+    (_cip, ["direccion", "comuna", "rol_sii"]),
+    (_factibilidad, ["direccion", "comuna", "uso", "viviendas", "superficie_construida_m2"]),
+    (_imiv, ["direccion", "comuna", "viviendas", "estacionamientos", "flujo_hora_punta_veh"]),
+    (_sea, ["direccion", "comuna", "viviendas", "superficie_terreno_m2", "estacionamientos", "zona_saturada"]),
+    (_cmn, ["direccion", "comuna", "pisos", "zona_tipica"]),
+    (_dga, ["direccion", "comuna", "intersecta_cauce"]),
+    (_serviu, ["direccion", "comuna", "abre_vias"]),
+    (_te1, ["direccion", "comuna", "superficie_construida_m2"]),
+]
+
+
+def plan(ficha: Ficha) -> list[Consulta]:
+    """Una consulta por organismo: si aplica, por qué, qué preguntarle y con qué datos."""
+    consultas = []
+    for regla, claves in _ORGANISMOS:
+        consulta = regla(ficha)
+        consulta.envia, consulta.falta = _antecedentes(ficha, claves)
+        consultas.append(consulta)
+    return consultas

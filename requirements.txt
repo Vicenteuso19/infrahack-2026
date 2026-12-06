@@ -7,3 +7,4 @@ python-dotenv
 fastmcp
 streamlit
 requests
+pypdf
