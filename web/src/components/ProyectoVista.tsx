@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { Activity, ArrowLeft, CheckCircle2, FileUp, Lock, MessageSquare, SendHorizontal, Table2 } from "lucide-react";
+import { Activity, ArrowLeft, CheckCircle2, FileUp, Link2, Lock, MessageSquare, SendHorizontal, Table2 } from "lucide-react";
 import { api, type Detalle } from "@/lib/api";
 import { ESTADOS } from "@/lib/estados";
 import Grafo, { Leyenda } from "./Grafo";
@@ -204,6 +204,12 @@ function Chat({ d, ocupado, hacer }: { d: Detalle; ocupado: boolean; hacer: (f: 
       {!d.confirmada && (
         <div className="border-t border-slate-200 p-3">
           {!d.llm && <p className="mb-2 text-[11px] text-amber-700">Sin LLM configurado: la extracción usa reglas simples.</p>}
+          <p className="mb-2 flex items-center gap-1 text-[11px] text-slate-500">
+            <Link2 size={12} />
+            {d.firecrawl
+              ? "Puedes pegar el link de una RCA, un acta o una página pública: lo leo con Firecrawl."
+              : "Puedes pegar el link de un PDF público: lo descargo directo (sin Firecrawl no leo escaneos)."}
+          </p>
           <form onSubmit={(e) => { e.preventDefault(); enviar(texto); }} className="flex gap-2">
             <button type="button" onClick={() => archivo.current?.click()} className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50" title="Subir PDF">
               <FileUp size={18} />
@@ -214,7 +220,7 @@ function Chat({ d, ocupado, hacer }: { d: Detalle; ocupado: boolean; hacer: (f: 
             />
             <input
               value={texto} onChange={(e) => setTexto(e.target.value)} disabled={ocupado}
-              placeholder="Ej.: edificio de 12 pisos en Providencia…"
+              placeholder="Describe el proyecto o pega el link de un documento público…"
               className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
             />
             <button disabled={ocupado || !texto.trim()} className="rounded-lg bg-slate-900 p-2 text-white disabled:opacity-40">

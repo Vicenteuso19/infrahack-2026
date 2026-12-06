@@ -45,7 +45,7 @@ export type Detalle = {
   puede_confirmarse: { ok: boolean; motivo: string };
   ficha: Campo[]; conflictos: string[];
   mensajes: { rol: "user" | "assistant"; texto: string }[];
-  llm: boolean; resumen: Resumen;
+  llm: boolean; firecrawl: boolean; resumen: Resumen;
   grafo: { nodos: NodoGrafo[]; aristas: AristaGrafo[]; bitacora: string[] };
 };
 
