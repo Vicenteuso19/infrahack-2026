@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, Pencil } from "lucide-react";
 import { api, type Campo, type Detalle } from "@/lib/api";
+import PredioSii from "./PredioSii";
 
 export default function Ficha({ d, ocupado, hacer }: { d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => void }) {
   const grupos = [
@@ -21,6 +22,7 @@ export default function Ficha({ d, ocupado, hacer }: { d: Detalle; ocupado: bool
           </div>
         </section>
       ))}
+      <PredioSii d={d} ocupado={ocupado} hacer={hacer} />
     </div>
   );
 }

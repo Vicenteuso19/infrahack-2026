@@ -56,6 +56,25 @@ export type Campo = {
   deducido?: boolean;
 };
 
+export type FilaPredio = {
+  clave: string; etiqueta: string; unidad: string;
+  ficha: string | number | null; fuente_ficha: string | null;
+  sii: string | number | null; nota: string;
+  resultado: "coincide" | "difiere" | "sin_dato_sii" | "sin_dato_ficha";
+  usable: boolean;
+};
+
+export type Predio = {
+  modo: "en_vivo" | "respaldo" | "demo"; estado: "found" | "not_found" | "stale";
+  encontrado: boolean; synthetic: boolean;
+  consulta: { comuna: string; rol: string };
+  consultado: string | null; fuente_fecha: string | null; servido_desde: string | null;
+  vigente: boolean; fuente: string;
+  filas: FilaPredio[];
+  registro: { etiqueta: string; valor: string | number; nota: string | null }[];
+  coordenadas: { lat: number; lon: number } | null;
+};
+
 export type DatoChat = { clave: string; dato: string; unidad: string; valor: string; fuente?: string; cita?: string; como?: string };
 export type TramiteChat = { id: string; tramite: string; organismo: string; motivo: string };
 export type PreguntaChat = { clave: string; texto: string; para: string | null; tipo: string };
@@ -79,6 +98,7 @@ export type Detalle = {
   ficha: Campo[]; conflictos: string[];
   mensajes: Mensaje[];
   llm: boolean; resumen: Resumen;
+  predio: Predio | null; croma: boolean;
   grafo: { nodos: NodoGrafo[]; aristas: AristaGrafo[]; bitacora: string[] };
 };
 
@@ -112,6 +132,9 @@ export const api = {
     pedir<Detalle>(`/proyectos/${id}/ficha`, json("PATCH", { clave, valor })),
   resolver: (id: string, clave: string, indice: number) =>
     pedir<Detalle>(`/proyectos/${id}/conflicto`, json("POST", { clave, indice })),
+  consultarPredio: (id: string) => pedir<Detalle>(`/proyectos/${id}/predio`, json("POST")),
+  usarPredio: (id: string, clave: string) =>
+    pedir<Detalle>(`/proyectos/${id}/predio/usar`, json("POST", { clave })),
   confirmar: (id: string) => pedir<Detalle>(`/proyectos/${id}/confirmar`, json("POST")),
   evento: (id: string, nodo: string, ev: { tipo: "envio" | "resolucion"; resultado?: string; nota?: string }) =>
     pedir<Detalle>(`/proyectos/${id}/nodos/${nodo}`, json("POST", ev)),
