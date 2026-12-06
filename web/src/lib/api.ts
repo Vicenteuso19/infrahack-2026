@@ -44,7 +44,7 @@ export type Resumen = {
   id: string; nombre: string; comuna: string | null; direccion: string | null;
   viviendas: number | null; pisos: number | null; confirmada: boolean; etapa: string; conflictos: number;
   avance: { aprobados: number; total: number };
-  conteo: Record<Estado, number>;
+  conteo: Partial<Record<Estado, number>>;  // el backend solo manda los estados que tienen trámites
   atencion: { id: string; nombre: string; estado: Estado }[];
   actualizado: string;
 };
@@ -67,7 +67,7 @@ export type FilaPredio = {
 export type Predio = {
   modo: "en_vivo" | "respaldo" | "demo"; estado: "found" | "not_found" | "stale";
   encontrado: boolean; synthetic: boolean;
-  consulta: { comuna: string; rol: string };
+  consulta: { comuna: string | null; rol: string };
   consultado: string | null; fuente_fecha: string | null; servido_desde: string | null;
   vigente: boolean; fuente: string;
   filas: FilaPredio[];
@@ -98,7 +98,7 @@ export type Detalle = {
   puede_confirmarse: { ok: boolean; motivo: string };
   ficha: Campo[]; conflictos: string[];
   mensajes: Mensaje[];
-  llm: boolean; firecrawl: boolean; resumen: Resumen;
+  llm: boolean; firecrawl: boolean; aviso: string | null; resumen: Resumen;
   predio: Predio | null; croma: boolean;
   grafo: { nodos: NodoGrafo[]; aristas: AristaGrafo[]; bitacora: string[] };
 };

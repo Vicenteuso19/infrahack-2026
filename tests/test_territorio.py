@@ -65,7 +65,8 @@ class Consulta(unittest.TestCase):
         self.assertTrue(r.confiable)
         self.assertIs(r.capa("zona_tipica").valor, True)
         self.assertIn("1551", r.capa("zona_tipica").cita)
-        self.assertIs(r.capa("intersecta_cauce").valor, True)
+        self.assertIsNone(r.capa("intersecta_cauce").valor)  # cerca no es intersectar: decide el arquitecto
+        self.assertTrue(any("no activa la aprobación de la DGA" in a for a in r.avisos))
         self.assertEqual(r.capa("prc").valor, "Zona F")
 
     def test_consulta_con_radio_y_punto_en_4326(self):
@@ -169,6 +170,12 @@ class Ficha_(unittest.TestCase):
         f.registrar("zona_tipica", "no", "memoria.pdf, p. 2")
         t.usar(f, t.desde_ficha(f, Falso({SANTIAGO_PRC: ZONA_F, t.ZONA_TIPICA: [{"NOMBRE": "Plaza de Armas"}]})))
         self.assertIn("zona_tipica", f.conflictos())
+
+    def test_cauce_cerca_no_se_registra_en_la_ficha(self):
+        f = self.ficha()
+        r = t.desde_ficha(f, Falso({SANTIAGO_PRC: ZONA_F, t.CAUCES: [{"NOMBRE": "Rio Mapocho", "TIPO": "Rio"}]}))
+        self.assertEqual(t.usar(f, r), ["zona_tipica"])
+        self.assertIsNone(f.valor("intersecta_cauce"))  # sigue sin decidir: lo decide el arquitecto
 
     def test_no_confiable_no_registra(self):
         f = self.ficha()

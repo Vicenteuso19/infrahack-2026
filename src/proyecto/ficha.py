@@ -127,8 +127,11 @@ class Ficha:
         elif actual.valor != valor:
             if actual.fuente == FUENTE_ARQUITECTO:
                 return False
-            if all(alt.valor != valor for alt in actual.alternativas):
-                actual.alternativas.append(nuevo)
+            if any(alt.valor == valor for alt in actual.alternativas):
+                return True  # ya estaba anotado como alternativa: nada cambia
+            actual.alternativas.append(nuevo)
+        else:
+            return True  # mismo valor que ya tenía: nada cambia, la ficha sigue confirmada
         self.confirmada = False
         return True
 

@@ -11,7 +11,7 @@ import { ESTADOS } from "@/lib/estados";
 type Pendiente = { texto: string; sobre?: string; pdf?: boolean };
 
 export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
-  d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => Promise<void>;
+  d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => Promise<boolean>;
   onSeleccion: (id: string) => void; onFicha: () => void;
 }) {
   const [texto, setTexto] = useState("");
@@ -24,16 +24,17 @@ export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
     fin.current?.scrollIntoView({ behavior: "smooth" });
   }, [d.mensajes.length, pendiente]);
 
-  async function con(p: Pendiente, f: () => Promise<Detalle>) {
+  async function con(p: Pendiente, f: () => Promise<Detalle>): Promise<boolean> {
     setPendiente(p);
-    await hacer(f);
+    const ok = await hacer(f);
     setPendiente(null);
+    return ok;
   }
 
   const enviar = (t: string) => {
     if (!t.trim() || ocupado) return;
     setTexto("");
-    con({ texto: t }, () => api.mensaje(d.id, t));
+    con({ texto: t }, () => api.mensaje(d.id, t)).then((ok) => { if (!ok) setTexto(t); });  // si falla, no se pierde lo escrito
   };
 
   const ultimo = d.mensajes.length - 1;

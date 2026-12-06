@@ -52,6 +52,7 @@ export default function Cartera() {
   }
 
   async function reiniciar() {
+    if (!window.confirm("¿Volver a los cinco proyectos de ejemplo? Se borran los proyectos que creaste y todo su avance.")) return;
     setReiniciando(true);
     setError(null);
     try {
@@ -149,7 +150,7 @@ export default function Cartera() {
         {error && (
           <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             <span>
-              No pude conectar con la API: {error}. ¿Está corriendo{" "}
+              No pude completar la acción: {error}. Si nada carga, ¿está corriendo{" "}
               <code className="rounded bg-red-100 px-1.5 py-0.5">uvicorn api.main:app --port 8000</code>?
             </span>
           </div>

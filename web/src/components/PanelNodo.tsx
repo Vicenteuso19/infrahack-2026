@@ -15,7 +15,7 @@ type Ev = { tipo: "envio" | "resolucion"; resultado?: string; nota?: string };
 
 export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, onCerrar, onEvento, onFicha }: {
   nodo: NodoGrafo; nodos: NodoGrafo[]; proyecto: string; confirmada: boolean; ocupado: boolean;
-  onCerrar: () => void; onEvento: (ev: Ev) => void; onFicha: () => void;
+  onCerrar: () => void; onEvento: (ev: Ev) => Promise<boolean>; onFicha: () => void;
 }) {
   const [nota, setNota] = useState("");
   const [abierto, setAbierto] = useState<Archivo | null>(null);
@@ -151,13 +151,13 @@ export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, 
           />
           <div className="flex gap-2">
             <button
-              disabled={ocupado} onClick={() => { onEvento({ tipo: "resolucion", resultado: "aprobado", nota }); setNota(""); }}
+              disabled={ocupado} onClick={async () => { if (await onEvento({ tipo: "resolucion", resultado: "aprobado", nota })) setNota(""); }}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-green-600 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-40"
             >
               <Check size={15} /> Aprueba
             </button>
             <button
-              disabled={ocupado} onClick={() => { onEvento({ tipo: "resolucion", resultado: "observado", nota: nota || "Observado por el organismo" }); setNota(""); }}
+              disabled={ocupado} onClick={async () => { if (await onEvento({ tipo: "resolucion", resultado: "observado", nota: nota || "Observado por el organismo" })) setNota(""); }}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-600 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-40"
             >
               <TriangleAlert size={15} /> Observa
