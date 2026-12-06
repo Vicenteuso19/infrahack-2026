@@ -23,7 +23,7 @@ class Campo:
 CAMPOS: dict[str, Campo] = {c.clave: c for c in [
     Campo("direccion", "Dirección", str, "proyecto", "¿Cuál es la dirección del predio?"),
     Campo("comuna", "Comuna", str, "proyecto", "¿En qué comuna está?"),
-    Campo("rol_sii", "Rol SII", str, "proyecto", "¿Tienes el rol SII del predio?"),
+    Campo("rol_sii", "Rol SII", str, "proyecto", "¿Cuál es el rol SII del predio? Aparece en el certificado de avalúo o en las contribuciones (ej. 1234-56)."),
     Campo("uso", "Destino", str, "proyecto", "¿Cuál es el destino principal (residencial, oficinas, mixto)?"),
     Campo("pisos", "Pisos", int, "proyecto", "¿Cuántos pisos tiene el edificio?"),
     Campo("viviendas", "Viviendas", int, "proyecto", "¿Cuántas viviendas o departamentos?"),
@@ -33,7 +33,7 @@ CAMPOS: dict[str, Campo] = {c.clave: c for c in [
     Campo("superficie_terreno_m2", "Superficie del terreno", float, "proyecto",
           "¿Cuál es la superficie del terreno?", "m²"),
     Campo("flujo_hora_punta_veh", "Flujo vehicular en hora punta", float, "proyecto",
-          "¿Tienes el flujo vehicular real en hora punta (veh/h)? Si no, lo estimo con las viviendas.",
+          "¿Cuál es el flujo vehicular en hora punta (veh/h) que calculó el ingeniero de tránsito? Si no lo tienes, lo estimo con las viviendas.",
           "veh/h"),
     Campo("abre_vias", "Abre o modifica vías", bool, "proyecto",
           "¿El proyecto abre o modifica vías públicas?"),
@@ -79,9 +79,31 @@ def convertir(clave: str, valor: Any) -> Any:
         if numero < 0:
             raise ValueError("negativo")
         return int(round(numero)) if tipo is int else numero
-    if clave == "uso":  # «Uso mixto», «Destino: Oficinas» -> «mixto», «oficinas»
-        return re.sub(r"^(?:uso|destino)\s*:?\s*", "", str(valor).strip(), flags=re.IGNORECASE).lower() or str(valor).strip()
+    if clave == "uso":
+        return destino(str(valor))
     return str(valor).strip()
+
+
+_VIVIENDA = r"resid|habitac|vivienda|depto|departamento|casa|condominio|copropiedad|coproperty"
+_OFICINA = r"oficina|\bof\b|\bof\."
+_COMERCIO = r"comerci|local|retail|tienda"
+
+
+def destino(texto: str) -> str:
+    """Destino en una categoría: «deptos» -> residencial, «residencial + oficinas» -> mixto, «of.» -> oficinas.
+    Lo que no calza con ninguna (estadio, hotel, bodega...) queda tal cual, en minúscula."""
+    t = re.sub(r"^(?:uso|destino)\s*:?\s*", "", texto.strip(), flags=re.IGNORECASE).lower()
+    vivienda = re.search(_VIVIENDA, t) is not None
+    otros = re.search(_OFICINA, t) is not None or re.search(_COMERCIO, t) is not None
+    if "mixto" in t or (vivienda and otros):
+        return "mixto"
+    if vivienda:
+        return "residencial"
+    if re.search(_OFICINA, t):
+        return "oficinas"
+    if re.search(_COMERCIO, t):
+        return "comercial"
+    return t or texto.strip()
 
 
 def _numero_chileno(texto: str) -> str:

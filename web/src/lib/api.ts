@@ -193,6 +193,8 @@ export const api = {
   mensaje: (id: string, texto: string) => pedir<Detalle>(`/proyectos/${id}/mensaje?asincrono=true`, json("POST", { texto })),
   responder: (id: string, clave: string, valor: boolean) =>
     pedir<Detalle>(`/proyectos/${id}/respuesta?asincrono=true`, json("POST", { clave, valor })),
+  posponer: (id: string, clave: string) =>
+    pedir<Detalle>(`/proyectos/${id}/posponer`, json("POST", { clave })),
   pdf: (id: string, archivo: File) => {
     const f = new FormData();
     f.append("archivo", archivo);

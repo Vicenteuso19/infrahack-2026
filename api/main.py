@@ -306,15 +306,16 @@ def _modo_chat(p: cartera.Proyecto) -> dict:
     documentos_revisados = [{"nombre": d["nombre"], "id": d["id"], "comparaciones": d["analisis"]["comparaciones"]}
                            for d in p.documentos if d.get("analisis")]
     contexto = {"investigaciones": informes, "documentos_revisados": documentos_revisados}
+    base = {"pospuestos": p.pospuestos}
     if not p.hilo:
-        return {"contexto": contexto} if informes or documentos_revisados else {}
+        return {**base, "contexto": contexto} if informes or documentos_revisados else base
     vista = motor.vista(p.f, p.orquestador())
     avance = [{"tramite": n["nombre"], "organismo": n["organismo"], "estado": n["estado"],
                "observaciones_pendientes": [x["texto"] for x in (observaciones.ultima(p.observaciones, n["id"]) or {}).get("puntos", [])
                                             if not x["resuelto"]],
                "falta_en_la_solicitud": (n.get("carpeta") or {}).get("faltan", [])}
               for n in vista["nodos"] if n["tipo"] == "tramite" and n.get("aplica") is True]
-    return {"confirmada": True, "contexto": {**contexto, "tramites": avance}}
+    return {**base, "confirmada": True, "contexto": {**contexto, "tramites": avance}}
 
 
 @app.post("/api/proyectos/{id}/mensaje")
@@ -332,9 +333,36 @@ def mensaje(id: str, m: Mensaje, asincrono: bool = False):
                      "texto": "No pude leer el documento del link. Cuéntame los datos por aquí o sube el PDF."}
     if lecturas:
         respuesta["lecturas"] = lecturas
+    _posponer(p, respuesta.pop("posponer", None))
     p.ficha = ficha.a_dict()
     p.mensajes += [{"rol": "user", "texto": m.texto}, respuesta]
     _actualizar_contexto(p)
+    return detalle(cartera.guardar(p))
+
+
+def _posponer(p: cartera.Proyecto, clave: str | None) -> None:
+    if clave and clave in CAMPOS and clave not in p.pospuestos:
+        p.pospuestos.append(clave)
+
+
+class Posponer(BaseModel):
+    clave: str
+
+
+@app.post("/api/proyectos/{id}/posponer")
+@exclusivo
+def posponer(id: str, b: Posponer):
+    """Botón «Aún no lo tengo»: el agente deja de preguntar ese dato; sigue faltando en la ficha."""
+    if b.clave not in CAMPOS:
+        raise HTTPException(400, f"Campo desconocido: {b.clave}")
+    p = _proyecto(id)
+    _posponer(p, b.clave)
+    ficha = p.f
+    pregunta = CAMPOS[b.clave].pregunta
+    respuesta = responder(ficha, [], None, [], **_modo_chat(p))
+    respuesta["texto"] = (f"Sin problema, dejo {CAMPOS[b.clave].etiqueta.lower()} pendiente y no te lo vuelvo a "
+                          "preguntar. Lo puedes completar después en la ficha o escribiéndomelo.")
+    p.mensajes += [{"rol": "user", "texto": "Aún no lo tengo", "sobre": pregunta}, respuesta]
     return detalle(cartera.guardar(p))
 
 

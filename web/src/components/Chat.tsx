@@ -54,6 +54,8 @@ export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
               onSiNo={(clave, valor, pregunta) =>
                 con({ texto: valor ? "Sí" : "No", sobre: pregunta }, () => api.responder(d.id, clave, valor))}
               onEscribir={() => entrada.current?.focus()}
+              onPosponer={(clave, pregunta) =>
+                con({ texto: "Aún no lo tengo", sobre: pregunta }, () => api.posponer(d.id, clave))}
             />
           ),
         )}
@@ -154,10 +156,11 @@ function Escribiendo({ pdf, link }: { pdf?: boolean; link?: boolean }) {
   );
 }
 
-function Agente({ m, ultimo, activo, onSeleccion, onFicha, onSiNo, onEscribir }: {
+function Agente({ m, ultimo, activo, onSeleccion, onFicha, onSiNo, onEscribir, onPosponer }: {
   m: Mensaje; ultimo: boolean; activo: boolean;
   onSeleccion: (id: string) => void; onFicha: () => void;
   onSiNo: (clave: string, valor: boolean, pregunta: string) => void; onEscribir: () => void;
+  onPosponer: (clave: string, pregunta: string) => void;
 }) {
   const t = m.tramites;
   const hayTramites = t && (t.activados.length > 0 || t.descartados.length > 0);
@@ -274,7 +277,10 @@ function Agente({ m, ultimo, activo, onSeleccion, onFicha, onSiNo, onEscribir }:
                         <button onClick={() => onSiNo(p.clave, false, p.texto)} className="rounded-lg border border-blue-300 bg-white px-3.5 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100">No</button>
                       </>
                     ) : (
-                      <button onClick={onEscribir} className="rounded-lg border border-blue-300 bg-white px-3 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100">Responder abajo ↓</button>
+                      <>
+                        <button onClick={onEscribir} className="rounded-lg border border-blue-300 bg-white px-3 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100">Escribir el dato ↓</button>
+                        <button onClick={() => onPosponer(p.clave, p.texto)} className="rounded-lg px-2.5 py-1 text-xs text-blue-700 hover:bg-blue-100">Aún no lo tengo</button>
+                      </>
                     )}
                   </div>
                 )}
