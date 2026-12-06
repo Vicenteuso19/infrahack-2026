@@ -40,11 +40,28 @@ export type Campo = {
   deducido?: boolean;
 };
 
+export type DatoChat = { clave: string; dato: string; unidad: string; valor: string; fuente?: string; cita?: string; como?: string };
+export type TramiteChat = { id: string; tramite: string; organismo: string; motivo: string };
+export type PreguntaChat = { clave: string; texto: string; para: string | null; tipo: string };
+
+export type Mensaje = {
+  rol: "user" | "assistant";
+  texto: string;
+  sobre?: string;
+  anotados?: DatoChat[];
+  deducidos?: DatoChat[];
+  tramites?: { activados: TramiteChat[]; descartados: TramiteChat[] };
+  preguntas?: PreguntaChat[];
+  conflictos?: string[];
+  completa?: boolean;
+  meta?: { extraccion: string; redaccion: string };
+};
+
 export type Detalle = {
   id: string; nombre: string; confirmada: boolean;
   puede_confirmarse: { ok: boolean; motivo: string };
   ficha: Campo[]; conflictos: string[];
-  mensajes: { rol: "user" | "assistant"; texto: string }[];
+  mensajes: Mensaje[];
   llm: boolean; resumen: Resumen;
   grafo: { nodos: NodoGrafo[]; aristas: AristaGrafo[]; bitacora: string[] };
 };
@@ -68,6 +85,8 @@ export const api = {
   crear: (nombre: string) => pedir<Detalle>("/proyectos", json("POST", { nombre })),
   proyecto: (id: string) => pedir<Detalle>(`/proyectos/${id}`),
   mensaje: (id: string, texto: string) => pedir<Detalle>(`/proyectos/${id}/mensaje`, json("POST", { texto })),
+  responder: (id: string, clave: string, valor: boolean) =>
+    pedir<Detalle>(`/proyectos/${id}/respuesta`, json("POST", { clave, valor })),
   pdf: (id: string, archivo: File) => {
     const f = new FormData();
     f.append("archivo", archivo);
