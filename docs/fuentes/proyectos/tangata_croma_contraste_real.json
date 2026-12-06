@@ -1,0 +1,44 @@
+{
+  "endpoint": "/cl/sii-mapas/property/v1",
+  "query": {
+    "comuna": "Pudahuel",
+    "block": 1,
+    "lot": 1
+  },
+  "source": "SII Mapas",
+  "retrieved_at": "2026-12-06T05:15:25.202948+00:00",
+  "source_checked_at": "2026-12-06T05:15:24.886Z",
+  "served_from": "upstream",
+  "status": "found",
+  "synthetic": false,
+  "requires_confirmation": true,
+  "request_id": "req_33d323ef-bb7a-4af6-8e80-89f2391de1ff",
+  "schema_version": 1,
+  "scope": "Selección de campos de una consulta real; no es la respuesta completa ni acredita permisos.",
+  "property": {
+    "rol": "14111-1-1",
+    "comuna_code": "14111",
+    "comuna": "PUDAHUEL",
+    "address": "AV CLAUDIO ARRAU 6810",
+    "land_use": "TRANSPORTE Y TELEC.",
+    "land_area": null,
+    "land_area_unit": "m²",
+    "built_area_m2": 0,
+    "valuation_period": "SEGUNDO SEMESTRE DE 2026",
+    "latitude": -33.456261,
+    "longitude": -70.731904
+  },
+  "project_reference": {
+    "name": "Condominio de viviendas sociales DS49, Tangata Manu",
+    "source_url": "https://firma.sea.gob.cl/publicaciones/2025/06/17/1750182445_2165547640",
+    "physical_page": 3,
+    "address": "Claudio Arrau 6810",
+    "rol": "1-1",
+    "comuna": "Pudahuel",
+    "land_area_gross_m2": 12883.76,
+    "land_area_net_m2": 10067.0,
+    "built_area_project_m2": 26113.1,
+    "latitude": -33.456241,
+    "longitude": -70.731892
+  }
+}

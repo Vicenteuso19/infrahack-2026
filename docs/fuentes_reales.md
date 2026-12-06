@@ -31,6 +31,8 @@ Los PDF del repositorio son **extractos técnicos derivados**. Se conservaron la
 | `vicuna_mackenna_pertinencia_extracto.pdf` | 2, 3 y 7 | Comparar versiones y leer el alcance limitado de la respuesta a la consulta. |
 | `vicuna_mackenna_cmn_2018_extracto.pdf` | 54, solo numeral 147 | Acreditar un pronunciamiento del CMN en la evaluación del proyecto; otros asuntos del acta omitidos. |
 | `santa_gema_pac_2026_extracto.pdf` | 1, solo encabezado; y 8 | Identificar la resolución y la orden de participación ciudadana sin reproducir solicitudes personales. |
+| `monjitas_cmn_2022_extracto.pdf` | 39, solo numeral 66 | Identificar condiciones arqueológicas del proyecto base. |
+| `monjitas_cmn_2025_extracto.pdf` | 66, solo numeral 157 | Leer el pronunciamiento sobre la adenda y sus condiciones de seguimiento. |
 
 ### Observaciones que sirven para la demo
 
@@ -82,7 +84,7 @@ Se recuperaron dos documentos del SEA y un acta del CMN con Firecrawl. La lectur
 
 ### Croma para contrastar antecedentes del predio
 
-**Investigación de Vicenteuso19, 2026-12-06.** Verificada la documentación del proveedor mediante Firecrawl. Todavía no se ha probado una consulta autenticada a Croma ni se ha verificado el beneficio de créditos del evento. Fuente: [Croma, SII Mapas](https://docs.usecroma.com/guides/chile/sii-mapas). [Crear cuenta](https://platform.usecroma.com/sign-up).
+**Investigación de Vicenteuso19, 2026-12-06.** Documentación verificada mediante Firecrawl y consulta autenticada de SII Mapas probada con el rol de Tangata Manu, según el contraste de abajo. El beneficio de créditos del evento sigue por verificar. Fuente: [Croma, SII Mapas](https://docs.usecroma.com/guides/chile/sii-mapas). [Crear cuenta](https://platform.usecroma.com/sign-up).
 
 La consulta por comuna, manzana y predio documenta dirección, destino catastral, avalúo fiscal, superficies y coordenadas. La respuesta incluye período de valoración, `checked_at` y `served_from`; este último distingue copia, consulta a la fuente y respuesta antigua cuando la fuente falla (`stale`). La comuna admite nombre o código SII; no asumir código INE. La superficie de terreno tiene unidad propia y puede ser nula.
 
@@ -105,7 +107,38 @@ La clave se configura localmente como `CROMA_API_KEY`; el ejemplo anterior requi
 
 **Límites de la propuesta.** El destino catastral no acredita los usos permitidos por PRC/CIP. El avalúo fiscal total no se toma automáticamente como avalúo del terreno para calcular aportes. Una consulta sin resultado, un valor nulo o una respuesta `stale` deben quedar visibles y no bloquear ni aprobar trámites. Para evaluar costo, créditos y acceso se requiere revisar el plan de la cuenta; no se afirma un beneficio activado.
 
-**Prueba siguiente:** escoger un rol confirmado de los casos reales, ejecutar una consulta y contrastarla con su expediente. No se presenta como integración funcional hasta completar esa prueba.
+**Alcance implementado:** el cliente independiente respondió una consulta real; su incorporación a la ficha y al grafo de la aplicación sigue pendiente. Ver [entrega del adaptador](integraciones/CROMA_HANDOFF.md); las afirmaciones de prueba autenticada pendiente en esa entrega corresponden a su estado inicial.
+
+### Contraste real de Tangata Manu con Croma/SII
+
+**Verificado el 2026-12-06, asistente de Vicenteuso19.** Se usó Pudahuel, rol 1-1, que figura en la página 3 de la [RCA del proyecto](https://firma.sea.gob.cl/publicaciones/2025/06/17/1750182445_2165547640). La consulta devolvió `found`, `synthetic=false` y `served_from=upstream`. El proveedor informa consulta a la fuente `2026-12-06T05:15:24.886Z`. Es una respuesta de Croma que declara origen SII, no una certificación municipal.
+
+| Dato | Expediente de 2025 | Respuesta catastral consultada en 2026 |
+|---|---|---|
+| Identificación | Pudahuel, rol 1-1 | PUDAHUEL, rol completo 14111-1-1 |
+| Dirección | Claudio Arrau 6810 | AV CLAUDIO ARRAU 6810 |
+| Destino | Proyecto habitacional DS49 y locales | TRANSPORTE Y TELEC. |
+| Terreno | 12.883,76 m² brutos y 10.067,00 m² netos | `null`, unidad m² |
+| Construcción | 26.113,10 m² proyectados | `built_area_m2=0` |
+| Coordenadas | -33.456241, -70.731892 | -33.456261, -70.731904 |
+| Período de avalúo | No aplica a la ficha del proyecto | SEGUNDO SEMESTRE DE 2026 |
+
+La dirección coincide y las coordenadas son próximas. Esta coincidencia respalda la vinculación propuesta, que debe confirmar una persona; no prueba que el predio no haya cambiado ni que el catastro refleje el proyecto aprobado. `null` significa dato no informado y el cero es el valor devuelto por el registro: no acredita ausencia física de construcciones. Se conserva separado el destino catastral del proyecto y del uso permitido por PRC/CIP.
+
+Se guarda una [selección de evidencia JSON](fuentes/proyectos/tangata_croma_contraste_real.json), con consulta, campos recibidos, fechas, procedencia y referencia a la RCA. No contiene clave, datos de propietarios ni respuesta completa. Puede usarse para probar la presentación de diferencias sin consumir más créditos; se debe mostrar la fecha de la consulta guardada y distinguirla de una consulta nueva.
+
+**Comprobación normativa de conexión.** La búsqueda por nombre de la LGUC respondió con normas relacionadas; no acredita haber recuperado el texto íntegro de la LGUC. La consulta directa `norm_id=13560` devolvió `found=false`. No usar ese identificador como un caso de éxito del adaptador en la demo.
+
+### Condiciones reales del CMN para convertir en tareas
+
+Verificado el 2026-12-06, asistente de Vicenteuso19. Ambos originales se recuperaron mediante Firecrawl; se revisó el texto y la representación visual de los extractos. Cada extracto conserva solo el numeral del proyecto. Las actas registran oficios y no sustituyen los actos sectoriales originales.
+
+| Fuente y versión | Hallazgo | Tarea propuesta para la demo |
+|---|---|---|
+| [Acta CMN 08-06-2022, p. 39, numeral 66](https://www.monumentos.gob.cl/sites/default/files/20220608_acta_sesion_ord._def_f.pdf) | El Ord. CMN 2102 del 27-05-2022 da conformidad a antecedentes del PAS 132 con observaciones para rescate, difusión y monitoreo. | Separar conformidad de antecedentes de obligaciones posteriores. Preparar tareas de aclaración cronológica y entrega del detalle de difusión con informe de rescate. |
+| [Acta CMN 26-02-2025, p. 66, numeral 157](https://www.monumentos.gob.cl/sites/default/files/2025-06/20250226_acta_sesion_ord_def_f_.1.pdf) | El Ord. CMN 1028 del 14-02-2025 registra conformidad a la adenda de modificación, con condiciones sobre profesionales e informes paleontológicos y remisión de monitoreo arqueológico. | Asignar revisión del profesional competente, copia de hallazgos paleontológicos al CMN y envío del monitoreo arqueológico a la SMA, según lo consignado en el acta. |
+
+**Prueba de aceptación propuesta:** al leer el numeral 157, el agente debe conservar el pronunciamiento conforme y extraer también las condiciones, con citas. No debe convertirlo en una aprobación de todos los trámites, dar las tareas por cumplidas ni asignar un vencimiento que el numeral no indique. Los antecedentes de 2022 y 2025 deben asociarse a sus respectivas versiones del proyecto. La condición de zona típica sigue por verificar.
 
 ### Pendientes del bloque 1
 
