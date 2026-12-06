@@ -29,13 +29,16 @@ export default function ProyectoVista() {
     }).catch((e) => setError(e.message));
   }, [id]);
 
-  async function hacer(f: () => Promise<Detalle>) {
+  /** Corre una acción sobre el proyecto. Devuelve false si falló, para que quien la pidió no pierda lo que escribió. */
+  async function hacer(f: () => Promise<Detalle>): Promise<boolean> {
     setOcupado(true);
     setError(null);
     try {
       setD(await f());
+      return true;
     } catch (e) {
       setError((e as Error).message);
+      return false;
     } finally {
       setOcupado(false);
     }
@@ -126,9 +129,15 @@ export default function ProyectoVista() {
           <ActividadAgentes d={d} ocupado={ocupado} seleccion={seleccion} onSeleccion={setSeleccion} />
           <VisorTerreno key={d.id} d={d} seleccion={seleccion} onSeleccion={setSeleccion} />
 
+          {d.aviso && (
+            <div className="absolute bottom-16 left-1/2 z-20 max-w-[80%] -translate-x-1/2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 shadow">
+              {d.aviso}
+            </div>
+          )}
           {error && (
-            <div className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 shadow">
-              {error}
+            <div role="alert" className="absolute bottom-3 left-1/2 z-20 flex max-w-[80%] -translate-x-1/2 items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 shadow">
+              <span>{error}</span>
+              <button onClick={() => setError(null)} aria-label="Cerrar el aviso" className="leading-none text-red-700 hover:text-red-950">×</button>
             </div>
           )}
         </main>

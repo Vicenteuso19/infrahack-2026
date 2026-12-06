@@ -52,16 +52,43 @@ def guardar(p: Proyecto) -> Proyecto:
     return p
 
 
+_ID = re.compile(r"[a-z0-9-]+")
+
+
 def obtener(id: str) -> Proyecto:
+    """KeyError si no existe o el id no es de un proyecto; ValueError si el archivo está dañado."""
+    if not _ID.fullmatch(id):
+        raise KeyError(id)
     ruta = CARPETA / f"{id}.json"
     if not ruta.exists():
         raise KeyError(id)
-    return Proyecto(**json.loads(ruta.read_text(encoding="utf-8")))
+    try:
+        return Proyecto(**json.loads(ruta.read_text(encoding="utf-8")))
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"El archivo del proyecto {id} está dañado o es de otra versión de la app.") from error
 
 
 def listar() -> list[Proyecto]:
     sembrar()
-    return sorted((obtener(r.stem) for r in CARPETA.glob("*.json")), key=lambda p: p.actualizado, reverse=True)
+    proyectos = []
+    for r in CARPETA.glob("*.json"):
+        try:
+            proyectos.append(obtener(r.stem))
+        except (KeyError, ValueError):
+            continue  # un archivo dañado no debe tumbar toda la cartera
+    return sorted(proyectos, key=lambda p: p.actualizado, reverse=True)
+
+
+def vaciar() -> None:
+    """Borra todos los proyectos y sus hilos del orquestador (sin dejar historial huérfano)."""
+    for r in CARPETA.glob("*.json"):
+        try:
+            hilo = json.loads(r.read_text(encoding="utf-8")).get("hilo")
+        except (OSError, ValueError, AttributeError):
+            hilo = None
+        if hilo:
+            motor.borrar_hilo(hilo)
+        r.unlink()
 
 
 def crear(nombre: str) -> Proyecto:
@@ -81,8 +108,13 @@ def confirmar(p: Proyecto, exigir_decisiones: bool = True) -> Proyecto:
     p.ficha = ficha.a_dict()
     p.aplicables = motor.aplicables(ficha)
     p.hilo = f"{p.id}:{uuid.uuid4().hex[:6]}"
-    p.orquestador().iniciar(ficha, p.aplicables)
-    return guardar(p)
+    try:
+        p.orquestador().iniciar(ficha, p.aplicables)
+        return guardar(p)
+    except Exception:
+        motor.borrar_hilo(p.hilo)  # que no quede un hilo a medias sin proyecto que lo use
+        p.hilo = None
+        raise
 
 
 def resumen(p: Proyecto) -> dict:

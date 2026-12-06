@@ -171,6 +171,11 @@ def _app():
     return construir(_checkpointer())
 
 
+def borrar_hilo(hilo: str) -> None:
+    """Quita del orquestador el historial de un proyecto que ya no existe."""
+    _checkpointer().delete_thread(hilo)
+
+
 class Orquestador:
     """Un proyecto confirmado corriendo en LangGraph (un hilo por confirmación)."""
 
@@ -187,6 +192,10 @@ class Orquestador:
 
     def estado(self) -> dict[str, Any]:
         return self.app.get_state(self.config).values
+
+    def existe(self) -> bool:
+        """False si el hilo se perdió (por ejemplo, se borró la base del orquestador)."""
+        return bool(self.estado())
 
     def responder(self, nodo: str, tipo: str, **datos) -> None:
         actual = self.estado().get("estados", {}).get(nodo)

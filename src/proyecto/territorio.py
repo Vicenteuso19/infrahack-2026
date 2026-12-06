@@ -195,11 +195,16 @@ def consultar(direccion: str, comuna: str, superficie_terreno_m2: float | None =
     cauces = _consultar(http, CAUCES, punto, "NOMBRE,TIPO", t.radio_m)
     if cauces:
         lista = ", ".join(f"{c.get('TIPO')} {c.get('NOMBRE') or 'sin nombre'}".strip() for c in cauces[:3])
-        t.resultados.append(Capa("intersecta_cauce", True, FUENTE_CAUCES,
+        # Estar cerca de un cauce no prueba que el predio lo intersecte ni que se intervenga: lo decide el
+        # arquitecto con el plano del predio. Por eso no se registra en la ficha (queda sin decidir).
+        t.resultados.append(Capa("intersecta_cauce", None, FUENTE_CAUCES,
                                  f"A menos de {t.radio_m:.0f} m del punto: {lista}. Confirmar con el plano del predio."))
+        t.avisos.append(f"Hay cauces cerca ({lista}): confirma con el plano si el predio los toca. "
+                        "La capa por sí sola no activa la aprobación de la DGA.")
     else:
         t.resultados.append(Capa("intersecta_cauce", False, FUENTE_CAUCES,
-                                 f"Sin cauces a menos de {t.radio_m:.0f} m del punto."))
+                                 f"Sin cauces a menos de {t.radio_m:.0f} m del punto (la escala de la capa no está "
+                                 "declarada: puede faltar algún estero o quebrada menor)."))
 
     # Riesgos del PRMS (solo informativo)
     for capa in PRMS_RIESGO:
