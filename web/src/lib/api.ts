@@ -11,12 +11,28 @@ export type Propuesta = {
   responde_a?: string[];
 };
 
+export type CampoDoc = {
+  clave: string; etiqueta: string; valor: string | null; unidad: string;
+  fuente: string | null; cita: string | null; deducido: boolean;
+};
+
+export type Archivo =
+  | { id: "solicitud"; tipo: "solicitud"; titulo: string; base: string; destinatario: string; canal: string | null; campos: CampoDoc[]; adjuntos: string[] }
+  | { id: "checklist"; tipo: "checklist"; titulo: string; base: string; items: { texto: string; listo: boolean; quien: string }[] }
+  | { id: "carta"; tipo: "carta"; titulo: string; base: string; destinatario: string; parrafos: string[] };
+
+export type Carpeta = {
+  agente: string | null; borrador: boolean; resumen: string;
+  pasos: { texto: string; hecho: boolean; actual?: boolean }[];
+  archivos: Archivo[];
+};
+
 export type NodoGrafo = {
   id: string; nombre: string; organismo: string; tipo: "entrada" | "tramite";
   agente: string | null; canal: string | null; plazo: string | null; plazo_dias: number | null;
   catalogo: string | null; columna: number; carril: number;
-  estado: Estado; aplica: boolean | null; motivo: string;
-  bloqueado_por: string[]; observaciones: string[]; propuesta: Propuesta | null;
+  estado: Estado; aplica: boolean | null; motivo: string; decision: string | null;
+  bloqueado_por: string[]; observaciones: string[]; propuesta: Propuesta | null; carpeta: Carpeta | null;
 };
 
 export type AristaGrafo = {

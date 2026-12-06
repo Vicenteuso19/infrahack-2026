@@ -8,6 +8,7 @@ import { api, type Detalle } from "@/lib/api";
 import Chat from "./Chat";
 import Grafo, { Leyenda } from "./Grafo";
 import PanelNodo from "./PanelNodo";
+import PanelEntrada from "./PanelEntrada";
 import Ficha from "./Ficha";
 import Marca from "./Marca";
 
@@ -118,7 +119,8 @@ export default function ProyectoVista() {
                 : "Borrador: el grafo cambia mientras completas la ficha"}
             </div>
           </div>
-          <Grafo nodos={d.grafo.nodos} aristas={d.grafo.aristas} seleccion={seleccion} onSeleccion={setSeleccion} />
+          <Grafo nodos={d.grafo.nodos} aristas={d.grafo.aristas} seleccion={seleccion} onSeleccion={setSeleccion}
+            vacia={d.ficha.every((c) => c.valor == null)} confirmada={d.confirmada} />
 
           {d.grafo.bitacora.length > 0 && (
             <div className="absolute bottom-3 left-4 z-10 w-[420px] max-w-[60%]">
@@ -145,12 +147,27 @@ export default function ProyectoVista() {
           )}
         </main>
 
-        {nodo && (
+        {nodo?.tipo === "entrada" && (
+          <PanelEntrada
+            nodo={nodo}
+            nodos={d.grafo.nodos}
+            aristas={d.grafo.aristas}
+            ficha={d.ficha}
+            confirmada={d.confirmada}
+            conflictos={d.conflictos}
+            onCerrar={() => setSeleccion(null)}
+            onSeleccion={setSeleccion}
+            onFicha={() => { setSeleccion(null); setPestana("ficha"); }}
+          />
+        )}
+        {nodo && nodo.tipo !== "entrada" && (
           <PanelNodo
             nodo={nodo}
             nodos={d.grafo.nodos}
+            proyecto={d.nombre}
             confirmada={d.confirmada}
             ocupado={ocupado}
+            onFicha={() => { setSeleccion(null); setPestana("ficha"); }}
             onCerrar={() => setSeleccion(null)}
             onEvento={(ev) => hacer(() => api.evento(d.id, nodo.id, ev))}
           />
