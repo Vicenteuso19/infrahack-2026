@@ -27,7 +27,7 @@ El cuello de botella está en la DOM y en el ir y venir de observaciones, no en 
 
 | Norma | Fecha | Qué cambia |
 |---|---|---|
-| [Ley 21.826](https://www.cuatrecasas.com/es/latam/publico/art/ley-21-826-estandares-urbanizacion-edificacion) | Vigente desde 24-jun-2026 | Permiso en 25 días hábiles (15 con revisor independiente); admisibilidad en 5 días hábiles (si la DOM no la declara, queda acogida); reclamo ante SEREMI en 40 días hábiles |
+| [Ley 21.826](https://www.cuatrecasas.com/es/latam/publico/art/ley-21-826-estandares-urbanizacion-edificacion) | Vigente desde 24-jun-2026 | Permiso en 25 días hábiles (15 con revisor independiente); admisibilidad en 5 días hábiles (si la DOM no la declara, queda acogida); la SEREMI tiene 40 días hábiles para resolver un reclamo (el plazo del titular para presentarlo no figura en esta fuente) |
 | [Ley 21.770](https://www.mch.cl/permisos-sectoriales-plataforma-super-sobrepasa-meta-y-cierra-2025-con-mas-de-250-tramites-disponibles/) | Sept. 2025 | Marco de Autorizaciones Sectoriales; meta de reducir tiempos 30% a 70%; crea la Oficina de Autorizaciones Sectoriales y consolida SUPER |
 | [Ley 21.718 y DS 10](https://www.dlapiper.com/es-mx/insights/publications/2026/02/chile-implements-affidavits-to-streamline-construction-permits) | Nov. 2024; reglamento abr. 2026 | Declaraciones juradas en vez de permiso para obras menores (hasta 100 m²) |
 
