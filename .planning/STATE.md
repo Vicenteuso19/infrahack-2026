@@ -5,18 +5,34 @@
 See: .planning/PROJECT.md (updated 2026-12-06)
 
 **Core value:** Cada participante completa su parte y entrega al siguiente un antecedente útil y trazable; el expediente conserva continuidad entre contextos.
-**Current focus:** Planificar únicamente el primer tercio — bases reutilizables.
+**Current focus (hackatón, 2026-12-06):** fase 0, recolectar información real (ver `phases/00-datos-reales/00-TAREAS.md`); luego datos de la cartera, interfaz de la cartera y grafo por proyecto. Manda `docs/solucion.md`; de este plan se toman las piezas que sirvan.
 
 ## Current Position
 
-Phase: 1 of 3 (Bases reutilizables del expediente)
-Plan: 0 of TBD
-Status: Planning
-Last activity: 2026-12-06 — inicialización mínima desde contexto existente para planificar la fase 1.
+Phase: 0 (Información real) en curso; fase 1 (bases) en pausa por la hackatón
+Plan: 00-TAREAS.md (3 bloques: proyectos reales, reglas y plazos, requisitos por organismo)
+Status: In progress
+Last activity: 2026-12-06 — paso 1 de solucion.md subido (commit c8897d1: ficha con fuentes, extracción con Inkling y respaldo por reglas, reglas por organismo, 17 tests). Creada la fase 0.
+
+## Hecho
+
+- Paso 1 (ficha del proyecto): `app/app.py`, `src/proyecto/{ficha,extraccion,organismos}.py`, `tests/test_paso1.py`. Ver `docs/paso1.md`.
+
+## Siguiente
+
+1. Fase 0: llenar `docs/fuentes_reales.md` (los 3 bloques).
+2. Datos de la cartera: inmobiliaria → proyectos → trámites (nodo, organismo, canal, estado, depende_de, responsable, historial), con proyectos de ejemplo basados en casos reales.
+3. Interfaz de la cartera y sesión del encargado por proyecto.
+4. Grafo de trámites por proyecto.
+5. Agentes por organismo con catálogo de requisitos.
 
 Progress: [----------] 0%
 
 ## Decisions
+
+- **2026-12-06 (hackatón):** `docs/solucion.md` es la referencia del producto. Usuario: la inmobiliaria con su cartera; flujo de 8 pasos. Por el tiempo se prioriza una demo visible (cartera, sesión del encargado, grafo) sobre el motor genérico de la fase 1, que queda como capa de abajo para después.
+- **2026-12-06:** cada trámite u organismo será un agente; el orquestador es código y usa el grafo de dependencias. Los agentes proponen, no aprueban.
+- **2026-12-06:** antes de armar datos de ejemplo se recolecta información real y pública (fase 0), repartida en 3 bloques entre el equipo.
 
 - No ejecutar código de producto durante este trabajo de planificación.
 - Visión multicontexto; inmobiliarias/cartera siguen siendo una entrada de la vertical de construcción.

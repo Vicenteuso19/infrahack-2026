@@ -4,6 +4,22 @@
 
 Solo se detalla la primera entrega. Las fases 2 y 3 son un horizonte provisional, sin tareas, archivos ni compromisos de ejecución.
 
+## Phase 0: Información real y demo de hackatón (prioridad 2026-12-06)
+
+**Goal:** demo visible basada en datos reales y en `docs/solucion.md`: cartera de la inmobiliaria, sesión del encargado por proyecto (ficha, ya hecha) y grafo de trámites con dependencias, listo para conectar un agente por organismo.
+**Depends on:** Nothing
+**Status:** In progress
+
+Plans:
+- [x] Paso 1: ficha del proyecto con fuentes (commit c8897d1).
+- [ ] 00-TAREAS.md: recolectar información real en 3 bloques (proyectos, reglas, requisitos por organismo).
+- [ ] Datos de la cartera (inmobiliaria → proyectos → trámites).
+- [ ] Interfaz de la cartera y sesión del encargado.
+- [ ] Grafo de trámites por proyecto.
+- [ ] Agentes por organismo con catálogo de requisitos.
+
+La fase 1 queda en pausa durante la hackatón; sus contratos (expediente por organización, evidencia con procedencia, responsables por tarea) guían los nombres del modelo de datos para poder reemplazar el guardado simple por ese motor después.
+
 ## Phase 1: Bases reutilizables del expediente
 
 **Goal:** Disponer de un núcleo local persistente que crea expedientes desde procesos versionados, administra evidencia y responsabilidades, evalúa dependencias por hito y retoma tareas en espera en dos escenarios demostrativos, sin claves externas.
