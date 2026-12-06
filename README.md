@@ -8,6 +8,7 @@ Proponemos un *grafo de trámites* para proyectos de edificación en Chile, oper
 
 | Documento | Contenido |
 |---|---|
+| [docs/CONTEXTO_GESTOR_AGENTICO.md](docs/CONTEXTO_GESTOR_AGENTICO.md) | Visión ampliada del gestor multicontexto: flujo común, participantes, verticales, alcance y preguntas pendientes; contexto para otros LLM |
 | [docs/reto.md](docs/reto.md) | El reto del track (CChC) y el foco que elegimos |
 | [docs/investigacion.md](docs/investigacion.md) | Resumen de la investigación: plazos reales, leyes, plataformas existentes, requisitos por organismo y escalabilidad |
 | [docs/solucion.md](docs/solucion.md) | La solución: grafo de trámites + sistema multiagente, rol de Revi, flujo de ejemplo |
