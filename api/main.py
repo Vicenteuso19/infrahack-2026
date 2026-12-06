@@ -14,7 +14,8 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 load_dotenv(RAIZ / ".env")
 
-from proyecto import cartera, enlaces, motor  # noqa: E402
+from croma_infra import CromaError  # noqa: E402
+from proyecto import cartera, enlaces, motor, predio  # noqa: E402
 from proyecto.extraccion import Fragmento, leer_pdf, llm_configurado  # noqa: E402
 from proyecto.ficha import CAMPOS, FUENTE_ARQUITECTO, PRIORIDAD, convertir  # noqa: E402
 from proyecto.organismos import deducidos  # noqa: E402
@@ -57,6 +58,7 @@ def detalle(p: cartera.Proyecto) -> dict:
     return {"id": p.id, "nombre": p.nombre, "confirmada": ficha.confirmada,
             "puede_confirmarse": {"ok": ok, "motivo": motivo}, "ficha": campos,
             "conflictos": ficha.conflictos(), "mensajes": p.mensajes, "llm": llm_configurado(),
+            "predio": predio.contraste(ficha, p.predio), "croma": predio.croma_configurado(),
             "firecrawl": enlaces.firecrawl_configurado(),
             "resumen": cartera.resumen(p), "grafo": motor.vista(ficha, p.orquestador())}
 
@@ -224,6 +226,53 @@ def confirmar(id: str):
         return detalle(cartera.confirmar(p))
     except ValueError as error:
         raise HTTPException(400, str(error))
+
+
+# ---------------------------------------------------------------- predio en el SII (Croma)
+_ERRORES_CROMA = {
+    "authentication": "Croma rechazó la clave. Revisa CROMA_API_KEY en el .env.",
+    "forbidden": "La clave de Croma no tiene acceso a SII Mapas.",
+    "credits_exhausted": "La cuenta de Croma no tiene créditos.",
+    "rate_limit": "Demasiadas consultas seguidas a Croma. Espera un momento.",
+    "upstream": "Croma o el SII no respondieron. Intenta de nuevo en un rato.",
+    "network": "No hay conexión con Croma.",
+    "pending_job": "Croma dejó la consulta en cola. Intenta de nuevo en un rato.",
+}
+
+
+@app.post("/api/proyectos/{id}/predio")
+def consultar_predio(id: str):
+    """Consulta el predio en el SII. Solo lee: no cambia la ficha ni los trámites."""
+    p = _proyecto(id)
+    ficha = p.f
+    try:
+        evidencia = predio.consultar(ficha.valor("comuna"), ficha.valor("rol_sii"))
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+    except CromaError as error:
+        raise HTTPException(502, _ERRORES_CROMA.get(error.kind, f"Croma respondió con un error ({error.kind})."))
+    p = _proyecto(id)  # la consulta pudo tardar: se guarda sobre la versión más reciente
+    p.predio = evidencia
+    return detalle(cartera.guardar(p))
+
+
+class Uso(BaseModel):
+    clave: str
+
+
+@app.post("/api/proyectos/{id}/predio/usar")
+def usar_predio(id: str, u: Uso):
+    """Agrega a la ficha un dato del SII; si no calza con el actual, queda como conflicto."""
+    p = _proyecto(id)
+    if p.hilo:
+        raise HTTPException(409, "La ficha ya está confirmada y los trámites están en curso.")
+    ficha = p.f
+    try:
+        predio.usar(ficha, p.predio, u.clave)
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+    p.ficha = ficha.a_dict()
+    return detalle(cartera.guardar(p))
 
 
 # ---------------------------------------------------------------- trámites
