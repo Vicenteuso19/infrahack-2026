@@ -287,6 +287,7 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada, act
   const [repro, setRepro] = useState({ clave: 0, escalonada: true });
   const [saliendo, setSaliendo] = useState<Set<string>>(new Set());
   const previo = useRef<Record<string, string> | null>(null);
+  const salidas = useRef<ReturnType<typeof setTimeout>[]>([]);
   const confirmadaAntes = useRef(confirmada);
   const [movimiento, setMovimiento] = useState<MovimientoAristas>();
   useEffect(() => {
@@ -305,9 +306,11 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada, act
     const nuevos = nodos.filter((n) => n.estado === "descartado" && antes[n.id] && antes[n.id] !== "descartado").map((n) => n.id);
     if (!nuevos.length) return;
     setSaliendo((s) => new Set([...s, ...nuevos]));
-    const t = setTimeout(() => setSaliendo((s) => new Set([...s].filter((id) => !nuevos.includes(id)))), 950);
-    return () => clearTimeout(t);
+    // Sin limpiarlo en el siguiente render: la actividad repinta cada 0,8 s y el temporizador
+    // se cancelaba siempre, así que los descartados se quedaban invisibles ocupando su lugar.
+    salidas.current.push(setTimeout(() => setSaliendo((s) => new Set([...s].filter((id) => !nuevos.includes(id)))), 950));
   }, [nodos]);
+  useEffect(() => () => salidas.current.forEach(clearTimeout), []);
 
   const visibles = useMemo(() => new Set(nodos.filter((n) =>
     n.tipo === "entrada" || n.actividad?.estado === "trabajando" ||
@@ -467,30 +470,12 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada, act
     return () => clearTimeout(t);
   }, [firma, fitView]);
 
-  // Acerca el flujo al agente que acaba de empezar, incluso dentro de una etapa plegada.
-  const trabajandoEn = [...new Set(enGrafo.filter((n) => n.actividad?.estado === "trabajando").map((n) => alias(n.id)))].sort().join(",");
-  useEffect(() => {
-    if (!trabajandoEn) return;
-    const t = setTimeout(() => fitView({ nodes: trabajandoEn.split(",").map((id) => ({ id })),
-      padding: 0.5, duration: 600, maxZoom: 1, minZoom: 0.4 }), 200);
-    return () => clearTimeout(t);
-  }, [trabajandoEn, fitView]);
-
-  // Cuando el último agente termina, vuelve a mostrar el flujo completo.
-  const habiaTrabajo = useRef(false);
-  useEffect(() => {
-    if (trabajandoEn) { habiaTrabajo.current = true; return; }
-    if (!habiaTrabajo.current) return;
-    habiaTrabajo.current = false;
-    const t = setTimeout(() => fitView({ padding: 0.14, duration: 600, maxZoom: 1 }), 400);
-    return () => clearTimeout(t);
-  }, [trabajandoEn, fitView]);
+  // La cámara no persigue al agente que trabaja: con zoom sobre un nodo el resto del flujo quedaba
+  // fuera de la pantalla (parecía que desaparecía). El nodo activo ya se marca con su ícono animado.
 
   // Si cambia el tamaño del lienzo (zoom del navegador, ventana, paneles), reencuadra:
   // React Flow no lo hace solo y la vista puede quedar mirando una zona vacía.
   const lienzo = useRef<HTMLDivElement>(null);
-  const trabajandoRef = useRef(trabajandoEn);
-  useEffect(() => { trabajandoRef.current = trabajandoEn; }, [trabajandoEn]);
   useEffect(() => {
     const el = lienzo.current;
     if (!el) return;
@@ -503,12 +488,7 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada, act
       previo = tam;
       if (primera) return; // el primer encuadre lo hace fitView al montar
       clearTimeout(t);
-      t = setTimeout(() => {
-        const activos = trabajandoRef.current;
-        fitView(activos
-          ? { nodes: activos.split(",").map((id) => ({ id })), padding: 0.5, duration: 300, maxZoom: 1, minZoom: 0.4 }
-          : { padding: 0.14, duration: 300, maxZoom: 1 });
-      }, 200);
+      t = setTimeout(() => fitView({ padding: 0.14, duration: 300, maxZoom: 1 }), 200);
     });
     obs.observe(el);
     return () => { obs.disconnect(); clearTimeout(t); };
