@@ -13,7 +13,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 from starlette.datastructures import UploadFile as Subida
 
@@ -22,7 +22,7 @@ sys.path.insert(0, str(RAIZ / "src"))
 load_dotenv(RAIZ / ".env")
 
 from croma_infra import CromaError  # noqa: E402
-from proyecto import actividad, carpeta, cartera, documentos, enlaces, especialistas, motor, observaciones, predio, ubicacion  # noqa: E402
+from proyecto import actividad, carpeta, cartera, documentos, enlaces, especialistas, motor, observaciones, predio, ubicacion, voz  # noqa: E402
 from proyecto.extraccion import Extraido, Fragmento, leer_pdf, llm_configurado  # noqa: E402
 from proyecto.ficha import CAMPOS, FUENTE_ARQUITECTO, PRIORIDAD, convertir  # noqa: E402
 from proyecto.organismos import deducidos  # noqa: E402
@@ -175,6 +175,36 @@ def detalle(p: cartera.Proyecto) -> dict:
 
 
 # ---------------------------------------------------------------- cartera
+# ---------------------------------------------------------------- voz (ElevenLabs)
+@app.get("/api/voz")
+def estado_voz():
+    """Si el servidor tiene la clave de voz; la web muestra los botones solo en ese caso."""
+    return {"configurada": voz.configurado()}
+
+
+@app.post("/api/voz/transcribir")
+def transcribir_voz(audio: UploadFile = File(...)):
+    """El audio dictado por el arquitecto, como texto. No toca la ficha: el texto vuelve al chat."""
+    contenido = audio.file.read(voz.MAX_AUDIO + 1)
+    try:
+        return {"texto": voz.transcribir(contenido, audio.filename or "voz.webm", audio.content_type or "audio/webm")}
+    except voz.VozError as error:
+        raise HTTPException(error.estado, str(error))
+
+
+class TextoVoz(BaseModel):
+    texto: str
+
+
+@app.post("/api/voz/hablar")
+def hablar_voz(t: TextoVoz):
+    """La respuesta del agente en voz (mp3)."""
+    try:
+        return Response(voz.hablar(t.texto), media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+    except voz.VozError as error:
+        raise HTTPException(error.estado, str(error))
+
+
 @app.get("/api/ubicaciones/comunas")
 def comunas_piloto():
     return ubicacion.comunas()

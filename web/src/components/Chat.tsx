@@ -8,6 +8,7 @@ import {
 import { api, type Detalle, type Mensaje } from "@/lib/api";
 import { ESTADOS } from "@/lib/estados";
 import { AnalisisDocumento } from "./InformeAgente";
+import { AuspicioVoz, BotonEscuchar, BotonMicrofono } from "./Voz";
 
 type Pendiente = { texto: string; sobre?: string; pdf?: boolean };
 
@@ -82,13 +83,17 @@ export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
               ? "Puedes pegar el link de una RCA, un acta o una página pública: lo leo con Firecrawl."
               : "Puedes pegar el link de un PDF público: lo descargo directo (sin Firecrawl no leo escaneos)."}
           </p>
-          <form onSubmit={(e) => { e.preventDefault(); enviar(texto); }} className="flex gap-2">
+          <form onSubmit={(e) => { e.preventDefault(); enviar(texto); }} className="relative flex gap-2">
             <button
               type="button" onClick={() => archivo.current?.click()} disabled={ocupado}
               className="rounded-xl border border-slate-300 p-2.5 text-slate-600 hover:bg-slate-50 disabled:opacity-40" title="Subir PDF"
             >
               <FileUp size={18} />
             </button>
+            <BotonMicrofono
+              ocupado={ocupado}
+              onTexto={(t) => { setTexto((previo) => (previo.trim() ? `${previo.trim()} ${t}` : t)); entrada.current?.focus(); }}
+            />
             <input
               ref={archivo} type="file" accept="application/pdf" className="hidden"
               onChange={(e) => {
@@ -106,6 +111,7 @@ export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
               <SendHorizontal size={18} />
             </button>
           </form>
+          <AuspicioVoz />
           {!d.confirmada && d.mensajes.length <= 1 && !pendiente && (
             <button
               onClick={() => enviar("Es un edificio residencial de 12 pisos en Av. Providencia 1234, comuna de Providencia. Tiene 80 departamentos y 90 estacionamientos, con una superficie construida de 9.600 m2. El terreno de 1.800 m2 está en zona típica. No abre vías.")}
@@ -170,6 +176,7 @@ function Agente({ m, ultimo, activo, onSeleccion, onFicha, onSiNo, onEscribir, o
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
           <span className="font-medium text-slate-500">Agente titular</span>
+          <BotonEscuchar texto={m.texto} />
           {m.meta && (
             <span title={`Extracción: ${m.meta.extraccion} · Redacción: ${m.meta.redaccion}`} className="cursor-help">
               <Sparkles size={11} className={m.meta.redaccion === "llm" ? "text-indigo-400" : "text-slate-300"} />
