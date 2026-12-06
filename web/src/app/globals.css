@@ -92,16 +92,25 @@ body {
 .aparecer-suave { animation: aparecer-suave .5s ease-out both; }
 @keyframes desvanecer { to { opacity: 0; transform: scale(.9); filter: grayscale(1); } }
 .desvanecer { animation: desvanecer .9s ease-in forwards; }
-@keyframes trazar { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.trazar { stroke-dasharray: 1; stroke-dashoffset: 1; animation: trazar .8s ease-out both; }
-@keyframes fluir { to { stroke-dashoffset: -18; } }
-.fluir { stroke-dasharray: 6 3; animation: fluir .9s linear infinite; }
 @keyframes rombo { from { opacity: 0; transform: translateY(4px) scale(.8); } to { opacity: 1; transform: none; } }
 .rombo { animation: rombo .4s ease-out both; }
 @keyframes ola { 0% { box-shadow: 0 0 0 0 rgba(22,163,74,.55); } 100% { box-shadow: 0 0 0 14px rgba(22,163,74,0); } }
 .ola { animation: ola 1s ease-out both; }
 
 /* Movimiento discreto, reservado a solicitudes que siguen pendientes. */
+.icono-agente { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; }
+@keyframes agente-lectura {
+  0%, 100% { transform: translateY(0) rotate(-5deg); }
+  50% { transform: translateY(-3px) rotate(5deg); }
+}
+@keyframes agente-latido { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.agente-revisando { animation: agente-lectura 1.8s ease-in-out infinite; }
+.agente-revisando::after {
+  content: ""; position: absolute; left: calc(50% - 1px); bottom: -4px;
+  width: 2px; height: 2px; border-radius: 50%; background: currentColor;
+  box-shadow: -4px 0 currentColor, 4px 0 currentColor;
+  animation: agente-latido 1.2s ease-in-out infinite;
+}
 @keyframes actividad-entrada { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes actividad-pulso { 50% { box-shadow: 0 0 0 4px rgb(59 130 246 / 12%); } }
 @keyframes actividad-giro { to { transform: rotate(360deg); } }
@@ -126,6 +135,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .guia-entrada, .guia-foco { animation: none; }
   .guia-foco { box-shadow: 0 0 0 3px rgb(37 99 235 / 25%); }
+  .agente-revisando { animation: agente-latido 2.4s ease-in-out infinite; }
+  .agente-revisando::after { animation: none; opacity: .7; }
   .actividad-entrada, .actividad-pulso, .actividad-giro, .actividad-barrido, .actividad-puntos i { animation: none; }
   .actividad-barrido { width: 100%; opacity: .5; }
   .project-card { animation: none; }

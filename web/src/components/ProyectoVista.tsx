@@ -199,7 +199,7 @@ export default function ProyectoVista() {
             </div>
           </div>
           <Grafo nodos={nodos} aristas={d.grafo.aristas} seleccion={seleccion} onSeleccion={setSeleccion}
-            vacia={d.ficha.every((c) => c.valor == null)} confirmada={d.confirmada}
+            vacia={d.ficha.every((c) => c.valor == null)} confirmada={d.confirmada} actividad={trabajos}
             foco={destino === "nodo" ? accion.nodo ?? null : null} />
 
           <ActividadAgentes d={vista} ocupado={ocupado} desconectado={actividadError} seleccion={seleccion} onSeleccion={setSeleccion} />

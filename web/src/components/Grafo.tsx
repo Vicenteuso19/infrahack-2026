@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Background, BackgroundVariant, Controls, Handle, MarkerType, Panel, Position, ReactFlow, ReactFlowProvider,
   getSmoothStepPath, useReactFlow,
   type Edge, type EdgeProps, type Node, type NodeProps,
 } from "@xyflow/react";
 import { Bot, Check, ChevronsLeftRight, CircleDashed, Clock, Eye, EyeOff, FileText, Hourglass, LoaderCircle, Minus, Play, TriangleAlert, X } from "lucide-react";
-import type { AristaGrafo, NodoGrafo } from "@/lib/api";
+import type { AristaGrafo, NodoGrafo, TrabajoAgente } from "@/lib/api";
 import { ESTADOS } from "@/lib/estados";
+import { claveArista, DURACION_ARISTA_MS, proximaPasadaArista, registrarAristas, reproducirAristas, tiempoDeArista, type MovimientoAristas } from "@/lib/movimientoAristas";
+import IconoAgente from "./IconoAgente";
 
 const ANCHO = 220;
 const SUB_X = 270; // entre columnas dentro de una etapa
@@ -39,7 +41,8 @@ type DatosEtapa = {
   titulo: string; resumen: string; tono: Tono; plegada: boolean; estados: NodoGrafo["estado"][];
   ancho: number; alto: number; retraso: number; onPlegar: () => void;
 };
-type DatosArista = { retraso: number; color: string; ancho: number; estilo: React.CSSProperties; vivo: boolean; opacidad: number };
+type DatosArista = { color: string; ancho: number; estilo: React.CSSProperties; opacidad: number; repetir: boolean;
+  evento: { clave: string; inicio: number; retraso: number; inicial: boolean } | null };
 
 const ICONO = {
   aprobado: Check, en_curso: Bot, observado: TriangleAlert, esperando: Hourglass,
@@ -85,9 +88,10 @@ function Estacion({ data }: NodeProps<Node<DatosNodo>>) {
         <div className="flex items-center gap-2.5">
           <span
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
-            style={{ background: nodo.estado === "aprobado" ? e.color : e.suave, color: nodo.estado === "aprobado" ? "#fff" : e.color }}
+            style={{ background: trabajando ? "#dbeafe" : nodo.estado === "aprobado" ? e.color : e.suave,
+              color: trabajando ? "#1d4ed8" : nodo.estado === "aprobado" ? "#fff" : e.color }}
           >
-            {gris ? <span className="text-sm font-bold">?</span> : <Icono size={15} strokeWidth={2.4} />}
+            {trabajando ? <IconoAgente activo tamano={16} /> : gris ? <span className="text-sm font-bold">?</span> : <Icono size={15} strokeWidth={2.4} />}
           </span>
           <div className="min-w-0">
             <div className={`line-clamp-2 text-[13px] font-medium leading-tight ${descartado ? "line-through" : ""}`}>{nodo.nombre}</div>
@@ -100,7 +104,7 @@ function Estacion({ data }: NodeProps<Node<DatosNodo>>) {
           <div role="status" className={`mt-2 flex items-start gap-1.5 border-t pt-1.5 text-[10px] leading-tight ${trabajando ? "border-blue-100 text-blue-700" : nodo.actividad.estado === "error" ? "text-red-700" : "text-emerald-700"}`}>
             <Bot size={13} className="shrink-0" />
             <span className="min-w-0"><span className="block font-semibold">{nodo.actividad.agente.replace("agente_", "").toUpperCase()} · {trabajando ? "Trabajando" : nodo.actividad.estado === "error" ? "Interrumpido" : "Listo"}</span>
-              <span className="line-clamp-2" title={nodo.actividad.tarea}>{nodo.actividad.tarea}</span></span>
+              <span className="line-clamp-2 h-[25px]" title={nodo.actividad.tarea}>{nodo.actividad.tarea}</span></span>
             {trabajando && <LoaderCircle size={12} className="actividad-giro shrink-0" />}
           </div>
         )}
@@ -170,29 +174,81 @@ function Etapa({ data }: NodeProps<Node<DatosEtapa>>) {
 
 // ---------------------------------------------------------------- arista que se dibuja
 
+const LARGO_DESTELLO = 0.18; // fracción de la arista que ocupa el destello
+const DURACION_DESTELLO_MS = 1600;
+
 function Trazo(props: EdgeProps<Edge<DatosArista>>) {
-  const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, data } = props;
+  const { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, data } = props;
   const [ruta] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 10 });
   const d = data!;
-  const [dibujada, setDibujada] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setDibujada(true), d.retraso + 820);
-    return () => clearTimeout(t);
-  }, [d.retraso]);
+  const evento = d.evento;
+  const claveEvento = evento?.clave;
+  const inicioEvento = evento?.inicio ?? 0;
+  const esperaEvento = evento?.retraso ?? 0;
+  const inicial = evento?.inicial ?? false;
+  const base = useRef<SVGPathElement>(null);
+  const marca = useRef<SVGPathElement>(null);
+  const opacidad = d.opacidad;
+  const repetir = d.repetir;
+  useLayoutEffect(() => {
+    const linea = base.current, destello = marca.current;
+    if (!linea || !destello) return;
+    destello.style.visibility = "hidden";
+    if (!claveEvento) { linea.style.opacity = "0"; return; }
+    const reducido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let animacion: Animation | undefined;
+    let temporizador: ReturnType<typeof setTimeout> | undefined;
+    // Primera vez: la línea se dibuja de punta a punta. Después, solo un destello corto y tenue que
+    // recorre la arista (cambio de estado o agente trabajando), sin apagar ni redibujar la línea.
+    const pasada = (retraso: number, primera: boolean) => {
+      animacion?.cancel();
+      const dibujar = primera && !reducido;
+      linea.style.opacity = dibujar ? "0" : String(opacidad);
+      destello.style.visibility = "visible";
+      destello.style.strokeDasharray = dibujar ? "1" : reducido ? "none" : `${LARGO_DESTELLO} 1`;
+      destello.style.strokeDashoffset = dibujar ? "1" : "0";
+      const tenue = opacidad * 0.55;
+      animacion = destello.animate(dibujar
+        ? [{ strokeDashoffset: "1" }, { strokeDashoffset: "0" }]
+        : reducido
+          ? [{ opacity: 0 }, { opacity: tenue * 0.6, offset: .5 }, { opacity: 0 }]
+          : [{ strokeDashoffset: String(LARGO_DESTELLO), opacity: 0 }, { opacity: tenue, offset: .2 },
+             { opacity: tenue, offset: .75 }, { strokeDashoffset: "-1", opacity: 0 }],
+        { duration: dibujar ? DURACION_ARISTA_MS : DURACION_DESTELLO_MS, delay: retraso,
+          easing: dibujar ? "ease-out" : "ease-in-out", fill: "both", iterations: 1 });
+      animacion.onfinish = () => {
+        linea.style.opacity = String(opacidad);
+        destello.style.visibility = "hidden";
+        animacion?.cancel();
+      };
+    };
+    const tiempo = tiempoDeArista(inicioEvento, esperaEvento, Date.now());
+    if (tiempo) pasada(tiempo.retraso, inicial);
+    else linea.style.opacity = String(opacidad);
+    const programar = () => {
+      temporizador = setTimeout(() => {
+        pasada(0, false);
+        programar();
+      }, proximaPasadaArista(inicioEvento + esperaEvento, Date.now()));
+    };
+    if (repetir) programar();
+    return () => {
+      clearTimeout(temporizador);
+      if (animacion) { animacion.onfinish = null; animacion.cancel(); }
+      linea.style.opacity = String(opacidad);
+      destello.style.visibility = "hidden";
+    };
+  }, [claveEvento, inicioEvento, esperaEvento, inicial, opacidad, repetir]);
 
-  if (!dibujada) {
-    return (
-      <path
-        d={ruta} pathLength={1} fill="none" className="trazar"
-        style={{ stroke: d.color, strokeWidth: d.ancho, opacity: d.opacidad, animationDelay: `${d.retraso}ms` }}
-      />
-    );
-  }
   return (
-    <path
-      d={ruta} fill="none" markerEnd={markerEnd} className={d.vivo ? "fluir" : undefined}
-      style={{ stroke: d.color, strokeWidth: d.ancho, opacity: d.opacidad, ...(d.vivo ? {} : d.estilo) }}
-    />
+    <>
+      <path ref={base} data-arista={id} data-evento-arista={claveEvento} d={ruta} fill="none" markerEnd={markerEnd}
+        style={{ stroke: d.color, strokeWidth: d.ancho, opacity: evento ? d.opacidad : 0, ...d.estilo }} />
+      <path ref={marca} data-arista-animacion={id} aria-hidden="true"
+        d={ruta} pathLength={1} fill="none" pointerEvents="none"
+        style={{ stroke: inicial ? d.color : "#60a5fa", strokeWidth: d.ancho + (inicial ? 0 : 0.5), strokeLinecap: "round",
+          opacity: d.opacidad, strokeDasharray: "1", strokeDashoffset: "1", visibility: "hidden" }} />
+    </>
   );
 }
 
@@ -214,6 +270,7 @@ type Props = {
   nodos: NodoGrafo[]; aristas: AristaGrafo[]; seleccion: string | null; onSeleccion: (id: string | null) => void;
   vacia: boolean; confirmada: boolean;
   foco?: string | null; // trámite que señala el asistente guía
+  actividad: TrabajoAgente[];
 };
 
 export default function Grafo(props: Props) {
@@ -224,13 +281,20 @@ export default function Grafo(props: Props) {
   );
 }
 
-function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada, foco = null }: Props) {
+function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada, actividad, foco = null }: Props) {
   const { fitView } = useReactFlow();
   const [verDescartados, setVerDescartados] = useState(false);
   const [repro, setRepro] = useState({ clave: 0, escalonada: true });
   const [saliendo, setSaliendo] = useState<Set<string>>(new Set());
   const previo = useRef<Record<string, string> | null>(null);
   const confirmadaAntes = useRef(confirmada);
+  const [movimiento, setMovimiento] = useState<MovimientoAristas>();
+  useEffect(() => {
+    const cuadro = requestAnimationFrame(() => {
+      setMovimiento((anterior) => registrarAristas(anterior, nodos, aristas, actividad, Date.now()));
+    });
+    return () => cancelAnimationFrame(cuadro);
+  }, [nodos, aristas, actividad]);
 
   // Trámites que una regla acaba de descartar: se desvanecen antes de ocultarse.
   useEffect(() => {
@@ -271,7 +335,11 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada, foc
     const t = setTimeout(() => setEscalonada(false), 6000);
     return () => clearTimeout(t);
   }, [repro]);
-  const reproducir = () => { setEscalonada(true); setRepro((r) => ({ clave: r.clave + 1, escalonada: true })); };
+  const reproducir = () => {
+    setMovimiento((anterior) => reproducirAristas(anterior, Date.now()));
+    setEscalonada(true);
+    setRepro((r) => ({ clave: r.clave + 1, escalonada: true }));
+  };
 
   // Al confirmar la ficha, el grafo se vuelve a construir ola por ola.
   useEffect(() => {
@@ -373,13 +441,19 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada, foc
     const activa = u.a.some((a) => a.activa);
     const fluye = estadoDe(u.origen) === "aprobado";
     const destinos = u.a.map((a) => porId[a.destino]?.estado);
-    const vivo = u.a.some((a) => porId[a.destino]?.actividad?.estado === "trabajando");
+    const eventos = u.a.map((a) => movimiento?.eventos[claveArista(a)]).filter((e) => e !== undefined);
+    const ultimo = eventos.reduce<(typeof eventos)[number] | undefined>((p, e) => !p || e.inicio > p.inicio ? e : p, undefined);
     const color = !activa ? "#cbd5e1" : fluye ? "#16a34a" : destinos.every((e) => e === "falta_dato") ? "#f59e0b" : "#94a3b8";
     const tipo = (u.a.find((a) => a.tipo === "alimenta" || a.tipo === "precede") ?? u.a[0]).tipo;
     return {
       id: `${u.origen}>${u.destino}`, source: u.origen, target: u.destino, type: "trazo",
       data: {
-        retraso: Math.max(0, u.retraso - PASO_MS + 120), color, vivo,
+        color,
+        repetir: activa && u.a.some((a) => actividad.some((t) => t.nodo === a.destino &&
+          t.agente === porId[a.destino]?.agente && t.estado === "trabajando")),
+        evento: ultimo ? { clave: u.a.map((a) => `${claveArista(a)}:${movimiento?.eventos[claveArista(a)]?.version}`).sort().join("|"),
+          inicio: ultimo.inicio, retraso: ultimo.escalonada ? Math.max(0, u.retraso - PASO_MS + 120) : 0,
+          inicial: eventos.every((e) => e.version === 0) } : null,
         ancho: fluye && activa ? 2.5 : 1.5, opacidad: activa ? 1 : 0.5, estilo: ESTILO_ARISTA[tipo],
       },
       markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
@@ -445,7 +519,6 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada, foc
   return (
     <ReactFlow
       forceColorMode="light"
-      key={repro.clave}
       ref={lienzo}
       nodes={[...rfEtapas, ...rfNodos] as Node[]}
       edges={rfAristas}
@@ -461,7 +534,7 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada, foc
     >
       <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#cbd5e1" />
       <Controls showInteractive={false} position="bottom-right" />
-      <Panel position="bottom-center">
+      <Panel position="bottom-right" style={{ marginRight: 56 }}>
         <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1 text-xs shadow-sm backdrop-blur">
           <button
             onClick={reproducir}
