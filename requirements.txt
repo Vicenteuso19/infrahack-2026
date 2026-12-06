@@ -8,3 +8,10 @@ fastmcp
 streamlit
 requests
 pypdf
+pydantic
+langgraph
+langgraph-checkpoint-sqlite
+langchain-openai
+fastapi
+uvicorn[standard]
+python-multipart

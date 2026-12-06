@@ -1,0 +1,179 @@
+"""API de la demo: cartera, ficha del proyecto y grafo de trámites.
+
+Correr con:  .venv/Scripts/python -m uvicorn api.main:app --reload --port 8000
+"""
+import sys
+from pathlib import Path
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ / "src"))
+load_dotenv(RAIZ / ".env")
+
+from proyecto import cartera, motor  # noqa: E402
+from proyecto.extraccion import Fragmento, leer_pdf, llm_configurado  # noqa: E402
+from proyecto.ficha import CAMPOS, FUENTE_ARQUITECTO, PRIORIDAD, convertir  # noqa: E402
+from proyecto.titular import mostrar, responder  # noqa: E402
+
+app = FastAPI(title="InfraHack 2026 · Gestor de trámites")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+def _proyecto(id: str) -> cartera.Proyecto:
+    try:
+        return cartera.obtener(id)
+    except KeyError:
+        raise HTTPException(404, f"No existe el proyecto {id}")
+
+
+def detalle(p: cartera.Proyecto) -> dict:
+    ficha = p.f
+    ok, motivo = ficha.puede_confirmarse()
+    campos = []
+    for c in PRIORIDAD:
+        d = ficha.datos.get(c)
+        campos.append({
+            "clave": c, "etiqueta": CAMPOS[c].etiqueta, "unidad": CAMPOS[c].unidad, "grupo": CAMPOS[c].grupo,
+            "tipo": CAMPOS[c].tipo.__name__, "pregunta": CAMPOS[c].pregunta,
+            "valor": mostrar(d.valor) if d else None, "fuente": d.fuente if d else None, "cita": d.cita if d else None,
+            "alternativas": [{"valor": mostrar(a.valor), "fuente": a.fuente, "cita": a.cita} for a in d.alternativas] if d else [],
+        })
+    return {"id": p.id, "nombre": p.nombre, "confirmada": ficha.confirmada,
+            "puede_confirmarse": {"ok": ok, "motivo": motivo}, "ficha": campos,
+            "conflictos": ficha.conflictos(), "mensajes": p.mensajes, "llm": llm_configurado(),
+            "resumen": cartera.resumen(p), "grafo": motor.vista(ficha, p.orquestador())}
+
+
+# ---------------------------------------------------------------- cartera
+@app.get("/api/cartera")
+def ver_cartera():
+    return [cartera.resumen(p) for p in cartera.listar()]
+
+
+class Nuevo(BaseModel):
+    nombre: str
+
+
+@app.post("/api/proyectos")
+def crear(n: Nuevo):
+    return detalle(cartera.crear(n.nombre.strip() or "Proyecto sin nombre"))
+
+
+@app.post("/api/cartera/reiniciar")
+def reiniciar():
+    """Vuelve la cartera a los cinco proyectos reales de ejemplo."""
+    for r in cartera.CARPETA.glob("*.json"):
+        r.unlink()
+    cartera.sembrar(forzar=True)
+    return ver_cartera()
+
+
+# ---------------------------------------------------------------- proyecto y ficha
+@app.get("/api/proyectos/{id}")
+def ver(id: str):
+    return detalle(_proyecto(id))
+
+
+class Mensaje(BaseModel):
+    texto: str
+
+
+@app.post("/api/proyectos/{id}/mensaje")
+def mensaje(id: str, m: Mensaje):
+    p = _proyecto(id)
+    ficha = p.f
+    respuesta = responder(ficha, [Fragmento(m.texto, "conversación")])
+    p.ficha = ficha.a_dict()
+    p.mensajes += [{"rol": "user", "texto": m.texto}, {"rol": "assistant", "texto": respuesta}]
+    return detalle(cartera.guardar(p))
+
+
+@app.post("/api/proyectos/{id}/pdf")
+async def pdf(id: str, archivo: UploadFile = File(...)):
+    p = _proyecto(id)
+    ficha = p.f
+    fragmentos = leer_pdf(archivo.file, archivo.filename)
+    respuesta = responder(ficha, fragmentos) if fragmentos else \
+        f"{archivo.filename} no tiene texto legible (¿es un escaneo?). Cuéntame los datos por aquí."
+    p.ficha = ficha.a_dict()
+    p.mensajes += [{"rol": "user", "texto": f"📄 Subí {archivo.filename}"}, {"rol": "assistant", "texto": respuesta}]
+    return detalle(cartera.guardar(p))
+
+
+class Edicion(BaseModel):
+    clave: str
+    valor: str
+
+
+@app.patch("/api/proyectos/{id}/ficha")
+def editar(id: str, e: Edicion):
+    p = _proyecto(id)
+    if p.hilo:
+        raise HTTPException(409, "La ficha ya está confirmada y los trámites están en curso.")
+    if e.clave not in CAMPOS:
+        raise HTTPException(400, f"Campo desconocido: {e.clave}")
+    try:
+        convertir(e.clave, e.valor)
+    except ValueError:
+        raise HTTPException(400, f"«{e.valor}» no es válido para {CAMPOS[e.clave].etiqueta}")
+    ficha = p.f
+    ficha.registrar(e.clave, e.valor, FUENTE_ARQUITECTO)
+    p.ficha = ficha.a_dict()
+    return detalle(cartera.guardar(p))
+
+
+class Resolucion(BaseModel):
+    clave: str
+    indice: int
+
+
+@app.post("/api/proyectos/{id}/conflicto")
+def conflicto(id: str, r: Resolucion):
+    p = _proyecto(id)
+    ficha = p.f
+    ficha.resolver(r.clave, r.indice)
+    p.ficha = ficha.a_dict()
+    return detalle(cartera.guardar(p))
+
+
+@app.post("/api/proyectos/{id}/confirmar")
+def confirmar(id: str):
+    p = _proyecto(id)
+    if p.hilo:
+        return detalle(p)
+    try:
+        return detalle(cartera.confirmar(p))
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+
+
+# ---------------------------------------------------------------- trámites
+class Evento(BaseModel):
+    tipo: str  # "envio" (el encargado aprueba la propuesta) o "resolucion" (responde el organismo)
+    resultado: str | None = None  # "aprobado" u "observado"
+    nota: str | None = None
+
+
+@app.post("/api/proyectos/{id}/nodos/{nodo}")
+def evento(id: str, nodo: str, ev: Evento):
+    p = _proyecto(id)
+    o = p.orquestador()
+    if o is None:
+        raise HTTPException(409, "Confirma la ficha antes de mover los trámites.")
+    if ev.tipo not in ("envio", "resolucion"):
+        raise HTTPException(400, "tipo debe ser envio o resolucion")
+    try:
+        o.responder(nodo, ev.tipo, **({"resultado": ev.resultado, "nota": ev.nota} if ev.tipo == "resolucion" else {}))
+    except ValueError as error:
+        raise HTTPException(409, str(error))
+    return detalle(cartera.guardar(p))
+
+
+@app.get("/api/orquestador/mermaid")
+def mermaid():
+    """Estructura del orquestador LangGraph (despachar → agentes → esperar)."""
+    return {"mermaid": motor._app().get_graph().draw_mermaid()}

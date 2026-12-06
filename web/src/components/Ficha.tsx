@@ -1,0 +1,84 @@
+"use client";
+
+import { useState } from "react";
+import { AlertTriangle, Pencil } from "lucide-react";
+import { api, type Campo, type Detalle } from "@/lib/api";
+
+export default function Ficha({ d, ocupado, hacer }: { d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => void }) {
+  const grupos = [
+    { id: "proyecto", titulo: "Proyecto (lo declara el titular)" },
+    { id: "terreno", titulo: "Predio (capas públicas)" },
+  ];
+  return (
+    <div className="flex-1 overflow-auto">
+      {grupos.map((g) => (
+        <section key={g.id} className="px-4 py-3">
+          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{g.titulo}</h3>
+          <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            {d.ficha.filter((c) => c.grupo === g.id).map((c) => (
+              <Fila key={c.clave} c={c} d={d} ocupado={ocupado} hacer={hacer} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function Fila({ c, d, ocupado, hacer }: { c: Campo; d: Detalle; ocupado: boolean; hacer: (f: () => Promise<Detalle>) => void }) {
+  const [editando, setEditando] = useState(false);
+  const [valor, setValor] = useState(c.valor ?? "");
+  const conflicto = c.alternativas.length > 0;
+
+  const guardar = () => {
+    setEditando(false);
+    if (valor.trim() && valor !== c.valor) hacer(() => api.editar(d.id, c.clave, valor));
+  };
+
+  return (
+    <div className={`px-3 py-2 ${conflicto ? "bg-amber-50" : ""}`}>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs text-slate-500">
+          {c.etiqueta}{c.unidad ? ` (${c.unidad})` : ""}
+        </span>
+        {editando ? (
+          <input
+            autoFocus value={valor} onChange={(e) => setValor(e.target.value)} onBlur={guardar}
+            onKeyDown={(e) => { if (e.key === "Enter") guardar(); if (e.key === "Escape") setEditando(false); }}
+            className="w-40 rounded border border-slate-400 px-2 py-0.5 text-right text-sm outline-none"
+          />
+        ) : (
+          <button
+            disabled={d.confirmada || ocupado}
+            onClick={() => { setValor(c.valor ?? ""); setEditando(true); }}
+            className="group flex items-center gap-1.5 text-right text-sm font-medium disabled:cursor-default"
+            title={d.confirmada ? undefined : "Editar: la fuente pasa a ser tuya"}
+          >
+            {c.valor ?? <span className="font-normal text-slate-300">sin dato</span>}
+            {!d.confirmada && <Pencil size={11} className="text-slate-300 group-hover:text-slate-600" />}
+          </button>
+        )}
+      </div>
+      {c.fuente && !conflicto && (
+        <div className="mt-0.5 truncate text-right text-[11px] text-slate-400" title={c.cita || c.fuente}>{c.fuente}</div>
+      )}
+      {conflicto && (
+        <div className="mt-2 space-y-1">
+          <div className="flex items-center gap-1 text-[11px] font-medium text-amber-800">
+            <AlertTriangle size={12} /> No calza entre documentos. ¿Cuál es el correcto?
+          </div>
+          {[{ valor: c.valor ?? "", fuente: c.fuente ?? "", cita: c.cita ?? "" }, ...c.alternativas].map((o, i) => (
+            <button
+              key={i} disabled={ocupado || d.confirmada}
+              onClick={() => hacer(() => api.resolver(d.id, c.clave, i))}
+              className="flex w-full items-center justify-between gap-2 rounded border border-amber-200 bg-white px-2 py-1 text-left text-xs hover:border-amber-500"
+            >
+              <span className="font-semibold">{o.valor}</span>
+              <span className="truncate text-slate-500">{o.fuente}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

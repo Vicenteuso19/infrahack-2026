@@ -39,6 +39,21 @@ def _predio(f: Ficha) -> str:
     return texto + (f", rol {f.valor('rol_sii')}" if f.valor("rol_sii") else "")
 
 
+COMUNAS_RM = {c.lower() for c in [
+    "Santiago", "Cerrillos", "Cerro Navia", "Conchalí", "El Bosque", "Estación Central", "Huechuraba",
+    "Independencia", "La Cisterna", "La Florida", "La Granja", "La Pintana", "La Reina", "Las Condes",
+    "Lo Barnechea", "Lo Espejo", "Lo Prado", "Macul", "Maipú", "Ñuñoa", "Pedro Aguirre Cerda",
+    "Peñalolén", "Providencia", "Pudahuel", "Quilicura", "Quinta Normal", "Recoleta", "Renca",
+    "San Joaquín", "San Miguel", "San Ramón", "Vitacura", "Puente Alto", "Pirque", "San José de Maipo",
+    "Colina", "Lampa", "Tiltil", "San Bernardo", "Buin", "Calera de Tango", "Paine", "Melipilla",
+    "Alhué", "Curacaví", "María Pinto", "San Pedro", "Talagante", "El Monte", "Isla de Maipo",
+    "Padre Hurtado", "Peñaflor"]}
+
+
+def en_rm(comuna) -> bool:
+    return isinstance(comuna, str) and comuna.strip().lower() in COMUNAS_RM
+
+
 def _num(valor) -> str:
     return f"{valor:,.0f}".replace(",", ".") if isinstance(valor, (int, float)) else "[?]"
 
@@ -69,16 +84,34 @@ def categoria_imiv(flujo: float) -> str | None:
     return "mayor"
 
 
+# Res. Ex. MTT 2.625/2020 (DS 30 art. 1.2.3): departamento ≤ 50 m², punta tarde.
+# Única tasa transcrita y verificada; las demás categorías siguen por verificar.
+TASA_IMIV_DEPTO = 0.30
+
+
+def flujo_imiv(f: Ficha) -> tuple[float | None, str]:
+    """Flujo vehicular en hora punta: declarado o estimado como viviendas × tasa."""
+    flujo = f.valor("flujo_hora_punta_veh")
+    if flujo is not None:
+        return flujo, "declarado"
+    if f.valor("viviendas") is not None:
+        return f.valor("viviendas") * TASA_IMIV_DEPTO, (
+            f"estimado: {_num(f.valor('viviendas'))} viviendas × {TASA_IMIV_DEPTO} veh/h "
+            "(Res. Ex. MTT 2.625/2020, depto ≤ 50 m²; confirmar con la superficie real)")
+    return None, ""
+
+
 def _imiv(f: Ficha) -> Consulta:
     nodo, org, tram = "imiv", "SEREMITT / Dirección de Tránsito", "IMIV en SEIM"
-    flujo = f.valor("flujo_hora_punta_veh")
+    flujo, origen = flujo_imiv(f)
     if flujo is None:
-        return Consulta(nodo, org, tram, None, "Falta el flujo vehicular en hora punta para decidir.")
+        return Consulta(nodo, org, tram, None, "Falta el flujo vehicular en hora punta o el número de viviendas.")
     categoria = categoria_imiv(flujo)
     if categoria is None:
-        return Consulta(nodo, org, tram, False, f"Exento: {_num(flujo)} veh/h es menos de 20 en hora punta.")
+        return Consulta(nodo, org, tram, False,
+                        f"Exento: {_num(flujo)} veh/h es menos de 20 en hora punta ({origen}).")
     return Consulta(nodo, org, tram, True,
-                    f"IMIV {categoria}: {_num(flujo)} veh/h en hora punta.",
+                    f"IMIV {categoria}: {_num(flujo)} veh/h en hora punta ({origen}).",
                     f"Ingreso de IMIV {categoria} para {_num(f.valor('viviendas'))} viviendas y "
                     f"{_num(f.valor('estacionamientos'))} estacionamientos en {_predio(f)}, "
                     f"con flujo estimado de {_num(flujo)} veh/h en hora punta.")
@@ -86,7 +119,7 @@ def _imiv(f: Ficha) -> Consulta:
 
 def _sea(f: Ficha) -> Consulta:
     nodo, org, tram = "sea", "SEA", "DIA o EIA"
-    nota = " (art. 3 h.1 DS 40; confirmar vigencia)"
+    nota = " (DS 40 art. 3 h.1; RM saturada por DS 67/2014 MMA)"
     umbrales = [("viviendas", 300, "≥ 300 viviendas"),
                 ("superficie_terreno_m2", 70_000, "≥ 7 ha"),
                 ("estacionamientos", 1_000, "≥ 1.000 estacionamientos")]
@@ -94,6 +127,8 @@ def _sea(f: Ficha) -> Consulta:
                  if f.valor(clave) is not None and f.valor(clave) >= limite]
     desconocidos = [clave for clave, _, _ in umbrales if f.valor(clave) is None]
     saturada = f.valor("zona_saturada")
+    if saturada is None and en_rm(f.valor("comuna")):
+        saturada = True  # DS 67/2014 MMA: toda la RM es zona saturada por MP2,5
 
     if not superados:
         if desconocidos:
@@ -165,6 +200,16 @@ _ORGANISMOS: list[tuple[Callable[[Ficha], Consulta], list[str]]] = [
     (_serviu, ["direccion", "comuna", "abre_vias"]),
     (_te1, ["direccion", "comuna", "superficie_construida_m2"]),
 ]
+
+
+def consulta(nodo: str, ficha: Ficha) -> Consulta | None:
+    """La consulta de un nodo del grafo, o None si no tiene regla de organismo."""
+    for regla, claves in _ORGANISMOS:
+        c = regla(ficha)
+        if c.nodo == nodo:
+            c.envia, c.falta = _antecedentes(ficha, claves)
+            return c
+    return None
 
 
 def plan(ficha: Ficha) -> list[Consulta]:

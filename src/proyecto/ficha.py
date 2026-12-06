@@ -165,3 +165,17 @@ class Ficha:
         if not ok:
             raise ValueError(motivo)
         self.confirmada = True
+
+    # ------------------------------------------------------------ guardar / cargar
+    def a_dict(self) -> dict:
+        def d(x: Dato) -> dict:
+            return {"valor": x.valor, "fuente": x.fuente, "cita": x.cita,
+                    "alternativas": [d(a) for a in x.alternativas]}
+        return {"confirmada": self.confirmada, "datos": {k: d(v) for k, v in self.datos.items()}}
+
+    @classmethod
+    def desde_dict(cls, data: dict) -> "Ficha":
+        def d(x: dict) -> Dato:
+            return Dato(x["valor"], x["fuente"], x.get("cita", ""),
+                        [d(a) for a in x.get("alternativas", [])])
+        return cls({k: d(v) for k, v in data.get("datos", {}).items()}, data.get("confirmada", False))

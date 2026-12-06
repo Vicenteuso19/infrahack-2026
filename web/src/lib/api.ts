@@ -1,0 +1,82 @@
+export type Estado =
+  | "pendiente" | "falta_dato" | "descartado" | "en_curso" | "esperando" | "observado" | "aprobado";
+
+export type Propuesta = {
+  agente: string | null;
+  pregunta: string | null;
+  envia: { dato: string; valor: unknown; fuente: string }[];
+  falta: string[];
+  requisitos: { texto: string; fuente: string }[];
+  recibidos: { de: string; documento: string; llego: boolean }[];
+  responde_a?: string[];
+};
+
+export type NodoGrafo = {
+  id: string; nombre: string; organismo: string; tipo: "entrada" | "tramite";
+  agente: string | null; canal: string | null; plazo: string | null; plazo_dias: number | null;
+  catalogo: string | null; columna: number; carril: number;
+  estado: Estado; aplica: boolean | null; motivo: string;
+  bloqueado_por: string[]; observaciones: string[]; propuesta: Propuesta | null;
+};
+
+export type AristaGrafo = {
+  origen: string; destino: string; documento: string; activa: boolean;
+  tipo: "alimenta" | "precede" | "por_verificar" | "orden_practico" | "se_activa_si" | "requiere_revision";
+};
+
+export type Resumen = {
+  id: string; nombre: string; comuna: string | null; direccion: string | null;
+  viviendas: number | null; pisos: number | null; confirmada: boolean; etapa: string; conflictos: number;
+  avance: { aprobados: number; total: number };
+  conteo: Record<Estado, number>;
+  atencion: { id: string; nombre: string; estado: Estado }[];
+  actualizado: string;
+};
+
+export type Campo = {
+  clave: string; etiqueta: string; unidad: string; grupo: string; tipo: string; pregunta: string;
+  valor: string | null; fuente: string | null; cita: string | null;
+  alternativas: { valor: string; fuente: string; cita: string }[];
+};
+
+export type Detalle = {
+  id: string; nombre: string; confirmada: boolean;
+  puede_confirmarse: { ok: boolean; motivo: string };
+  ficha: Campo[]; conflictos: string[];
+  mensajes: { rol: "user" | "assistant"; texto: string }[];
+  llm: boolean; resumen: Resumen;
+  grafo: { nodos: NodoGrafo[]; aristas: AristaGrafo[]; bitacora: string[] };
+};
+
+async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(`/api${ruta}`, { cache: "no-store", ...init });
+  if (!r.ok) {
+    const cuerpo = await r.json().catch(() => ({}));
+    throw new Error(cuerpo.detail ?? `Error ${r.status}`);
+  }
+  return r.json();
+}
+
+const json = (method: string, body?: unknown): RequestInit => ({
+  method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined,
+});
+
+export const api = {
+  cartera: () => pedir<Resumen[]>("/cartera"),
+  reiniciar: () => pedir<Resumen[]>("/cartera/reiniciar", json("POST")),
+  crear: (nombre: string) => pedir<Detalle>("/proyectos", json("POST", { nombre })),
+  proyecto: (id: string) => pedir<Detalle>(`/proyectos/${id}`),
+  mensaje: (id: string, texto: string) => pedir<Detalle>(`/proyectos/${id}/mensaje`, json("POST", { texto })),
+  pdf: (id: string, archivo: File) => {
+    const f = new FormData();
+    f.append("archivo", archivo);
+    return pedir<Detalle>(`/proyectos/${id}/pdf`, { method: "POST", body: f });
+  },
+  editar: (id: string, clave: string, valor: string) =>
+    pedir<Detalle>(`/proyectos/${id}/ficha`, json("PATCH", { clave, valor })),
+  resolver: (id: string, clave: string, indice: number) =>
+    pedir<Detalle>(`/proyectos/${id}/conflicto`, json("POST", { clave, indice })),
+  confirmar: (id: string) => pedir<Detalle>(`/proyectos/${id}/confirmar`, json("POST")),
+  evento: (id: string, nodo: string, ev: { tipo: "envio" | "resolucion"; resultado?: string; nota?: string }) =>
+    pedir<Detalle>(`/proyectos/${id}/nodos/${nodo}`, json("POST", ev)),
+};

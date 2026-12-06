@@ -84,7 +84,8 @@ def test_plan_providencia_sigue_el_flujo_de_solucion_md():
     assert por_nodo["cmn"].aplica is True  # zona típica
     assert por_nodo["sea"].aplica is False  # 80 viviendas, bajo todos los umbrales
     assert por_nodo["serviu"].aplica is False  # no abre vías
-    assert por_nodo["imiv"].aplica is None  # falta el flujo en hora punta
+    assert por_nodo["imiv"].aplica is True  # estimado: 80 viv × 0,30 = 24 veh/h → básico
+    assert "básico" in por_nodo["imiv"].regla
     assert "flujo_hora_punta_veh" in por_nodo["imiv"].falta
     assert "rol_sii" in por_nodo["cip"].falta
     assert "Av. Providencia 1234, Providencia" in por_nodo["cip"].pregunta
