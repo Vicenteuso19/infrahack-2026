@@ -14,7 +14,8 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 load_dotenv(RAIZ / ".env")
 
-from proyecto import cartera, motor  # noqa: E402
+from croma_infra import CromaError  # noqa: E402
+from proyecto import cartera, enlaces, motor, predio  # noqa: E402
 from proyecto.extraccion import Fragmento, leer_pdf, llm_configurado  # noqa: E402
 from proyecto.ficha import CAMPOS, FUENTE_ARQUITECTO, PRIORIDAD, convertir  # noqa: E402
 from proyecto.organismos import deducidos  # noqa: E402
@@ -57,6 +58,8 @@ def detalle(p: cartera.Proyecto) -> dict:
     return {"id": p.id, "nombre": p.nombre, "confirmada": ficha.confirmada,
             "puede_confirmarse": {"ok": ok, "motivo": motivo}, "ficha": campos,
             "conflictos": ficha.conflictos(), "mensajes": p.mensajes, "llm": llm_configurado(),
+            "predio": predio.contraste(ficha, p.predio), "croma": predio.croma_configurado(),
+            "firecrawl": enlaces.firecrawl_configurado(),
             "resumen": cartera.resumen(p), "grafo": motor.vista(ficha, p.orquestador())}
 
 
@@ -98,7 +101,14 @@ class Mensaje(BaseModel):
 def mensaje(id: str, m: Mensaje):
     p = _proyecto(id)
     ficha = p.f
-    respuesta = responder(ficha, [Fragmento(m.texto, "conversación")], m.texto, p.mensajes)
+    fragmentos, lecturas = _con_links(m.texto)
+    if fragmentos:
+        respuesta = responder(ficha, fragmentos, m.texto, p.mensajes)
+    else:
+        respuesta = {"rol": "assistant",
+                     "texto": "No pude leer el documento del link. Cuéntame los datos por aquí o sube el PDF."}
+    if lecturas:
+        respuesta["lecturas"] = lecturas
     p.ficha = ficha.a_dict()
     p.mensajes += [{"rol": "user", "texto": m.texto}, respuesta]
     return detalle(cartera.guardar(p))
@@ -125,6 +135,35 @@ def respuesta_rapida(id: str, r: Respuesta):
     p.ficha = ficha.a_dict()
     p.mensajes += [{"rol": "user", "texto": texto, "sobre": pregunta}, respuesta]
     return detalle(cartera.guardar(p))
+
+
+MAX_LINKS = 2
+
+
+def _con_links(texto: str) -> tuple[list[Fragmento], list[str]]:
+    """Fragmentos del mensaje: lo escrito más el texto de cada link (Firecrawl o descarga directa).
+
+    Devuelve también una línea por link que dice qué se leyó y cómo.
+    """
+    escrito = enlaces.sin_links(texto)
+    fragmentos = [Fragmento(escrito, "conversación")] if escrito else []
+    lineas = []
+    urls = enlaces.links(texto)
+    for url in urls[:MAX_LINKS]:
+        try:
+            lectura = enlaces.leer(url)
+        except enlaces.LinkError as error:
+            lineas.append(f"🔗 No pude leer {url}: {error}")
+            continue
+        fragmentos += lectura.fragmentos
+        n = len(lectura.fragmentos)
+        por_pagina = any(", p. " in f.fuente for f in lectura.fragmentos)
+        detalle_lectura = f"{n} página{'s' if n != 1 else ''}" if por_pagina else "texto de la página"
+        lineas.append(f"🔗 Leí **{lectura.nombre}** con {lectura.metodo} ({detalle_lectura})."
+                      + (f" {lectura.aviso}" if lectura.aviso else ""))
+    if len(urls) > MAX_LINKS:
+        lineas.append(f"🔗 Leo hasta {MAX_LINKS} links por mensaje; el resto no lo abrí.")
+    return fragmentos, lineas
 
 
 @app.post("/api/proyectos/{id}/pdf")
@@ -187,6 +226,53 @@ def confirmar(id: str):
         return detalle(cartera.confirmar(p))
     except ValueError as error:
         raise HTTPException(400, str(error))
+
+
+# ---------------------------------------------------------------- predio en el SII (Croma)
+_ERRORES_CROMA = {
+    "authentication": "Croma rechazó la clave. Revisa CROMA_API_KEY en el .env.",
+    "forbidden": "La clave de Croma no tiene acceso a SII Mapas.",
+    "credits_exhausted": "La cuenta de Croma no tiene créditos.",
+    "rate_limit": "Demasiadas consultas seguidas a Croma. Espera un momento.",
+    "upstream": "Croma o el SII no respondieron. Intenta de nuevo en un rato.",
+    "network": "No hay conexión con Croma.",
+    "pending_job": "Croma dejó la consulta en cola. Intenta de nuevo en un rato.",
+}
+
+
+@app.post("/api/proyectos/{id}/predio")
+def consultar_predio(id: str):
+    """Consulta el predio en el SII. Solo lee: no cambia la ficha ni los trámites."""
+    p = _proyecto(id)
+    ficha = p.f
+    try:
+        evidencia = predio.consultar(ficha.valor("comuna"), ficha.valor("rol_sii"))
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+    except CromaError as error:
+        raise HTTPException(502, _ERRORES_CROMA.get(error.kind, f"Croma respondió con un error ({error.kind})."))
+    p = _proyecto(id)  # la consulta pudo tardar: se guarda sobre la versión más reciente
+    p.predio = evidencia
+    return detalle(cartera.guardar(p))
+
+
+class Uso(BaseModel):
+    clave: str
+
+
+@app.post("/api/proyectos/{id}/predio/usar")
+def usar_predio(id: str, u: Uso):
+    """Agrega a la ficha un dato del SII; si no calza con el actual, queda como conflicto."""
+    p = _proyecto(id)
+    if p.hilo:
+        raise HTTPException(409, "La ficha ya está confirmada y los trámites están en curso.")
+    ficha = p.f
+    try:
+        predio.usar(ficha, p.predio, u.clave)
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+    p.ficha = ficha.a_dict()
+    return detalle(cartera.guardar(p))
 
 
 # ---------------------------------------------------------------- trámites

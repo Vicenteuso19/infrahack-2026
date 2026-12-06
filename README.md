@@ -20,6 +20,10 @@ pip install -r requirements.txt
 # 2. Clave del LLM: copiar .env.example a .env y completar VELUM_BASE_URL,
 #    VELUM_API_KEY y VELUM_MODEL (la clave se pide por privado; .env no se sube).
 #    Sin clave la app funciona igual, pero extrae con reglas simples.
+#    Opcional: CROMA_API_KEY para "Contrastar con SII" en la ficha (cada consulta usa
+#    un crédito). Sin clave se usa la consulta real guardada de Tangata Manu o una demo.
+#    Opcional: FIRECRAWL_KEY para leer links pegados en el chat (páginas web y PDF
+#    escaneados; 1 crédito por página). Sin clave, los PDF con texto se descargan directo.
 
 # 3. API (terminal 1, con el entorno activado)
 python -m uvicorn api.main:app --port 8000
