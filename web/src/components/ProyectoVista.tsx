@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, Lock, MessageSquare, Table2 } from "lucide-react";
-import { api, type Detalle } from "@/lib/api";
+import { api, type Detalle, type TrabajoAgente } from "@/lib/api";
 import Chat from "./Chat";
 import Grafo, { Leyenda } from "./Grafo";
 import PanelNodo from "./PanelNodo";
@@ -23,12 +23,45 @@ export default function ProyectoVista() {
   const [ocupado, setOcupado] = useState(false);
   const [pestana, setPestana] = useState<"chat" | "ficha">("chat");
   const [seleccion, setSeleccion] = useState<string | null>(null);
+  const [trabajos, setTrabajos] = useState<TrabajoAgente[]>([]);
+  const [actividadError, setActividadError] = useState(false);
+  const revisionActividad = useRef("");
+  const versionVista = useRef(0);
 
   useEffect(() => {
     api.proyecto(id).then((x) => {
       setD(x);
+      setTrabajos(x.actividad);
       if (x.confirmada) setPestana("ficha");
     }).catch((e) => setError(e.message));
+  }, [id]);
+
+  // Se consulta por un canal independiente de la acción que está trabajando.
+  // También recupera trabajos en curso al recargar o abrir otra pestaña.
+  useEffect(() => {
+    let cancelado = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function actualizar() {
+      try {
+        const nuevos = await api.actividad(id);
+        if (cancelado) return;
+        setTrabajos(nuevos);
+        setActividadError(false);
+        const revision = nuevos.map((t) => `${t.id}:${t.estado}`).join("|");
+        const version = versionVista.current;
+        if (version % 2 === 0 && revision !== revisionActividad.current && nuevos.some((t) => t.estado !== "trabajando")) {
+          const actual = await api.proyecto(id);
+          if (!cancelado && versionVista.current === version) setD(actual);
+        }
+        revisionActividad.current = revision;
+      } catch {
+        if (!cancelado) setActividadError(true);
+      } finally {
+        if (!cancelado) timer = setTimeout(actualizar, 800);
+      }
+    }
+    actualizar();
+    return () => { cancelado = true; clearTimeout(timer); };
   }, [id]);
 
   // Los PDF del proyecto, para que cualquier cita los pueda abrir.
@@ -38,15 +71,19 @@ export default function ProyectoVista() {
 
   /** Corre una acción sobre el proyecto. Devuelve false si falló, para que quien la pidió no pierda lo que escribió. */
   async function hacer(f: () => Promise<Detalle>): Promise<boolean> {
+    versionVista.current++;
     setOcupado(true);
     setError(null);
     try {
-      setD(await f());
+      const actual = await f();
+      setD(actual);
+      setTrabajos(actual.actividad);
       return true;
     } catch (e) {
       setError((e as Error).message);
       return false;
     } finally {
+      versionVista.current++;
       setOcupado(false);
     }
   }
@@ -55,7 +92,10 @@ export default function ProyectoVista() {
     return <div className="p-10 text-sm text-slate-500">{error ? `Error: ${error}` : "Cargando proyecto…"}</div>;
   }
 
-  const nodo = d.grafo.nodos.find((n) => n.id === seleccion) ?? null;
+  const nodos = d.grafo.nodos.map((n) => ({ ...n, actividad:
+    trabajos.find((t) => t.nodo === n.id && t.estado === "trabajando") ?? trabajos.find((t) => t.nodo === n.id) }));
+  const vista = { ...d, actividad: trabajos, grafo: { ...d.grafo, nodos } };
+  const nodo = nodos.find((n) => n.id === seleccion) ?? null;
   const r = d.resumen;
 
   return (
@@ -131,10 +171,10 @@ export default function ProyectoVista() {
                 : "Borrador: el grafo cambia mientras completas la ficha"}
             </div>
           </div>
-          <Grafo nodos={d.grafo.nodos} aristas={d.grafo.aristas} seleccion={seleccion} onSeleccion={setSeleccion}
+          <Grafo nodos={nodos} aristas={d.grafo.aristas} seleccion={seleccion} onSeleccion={setSeleccion}
             vacia={d.ficha.every((c) => c.valor == null)} confirmada={d.confirmada} />
 
-          <ActividadAgentes d={d} ocupado={ocupado} seleccion={seleccion} onSeleccion={setSeleccion} />
+          <ActividadAgentes d={vista} ocupado={ocupado} desconectado={actividadError} seleccion={seleccion} onSeleccion={setSeleccion} />
 
           {d.aviso && (
             <div className="absolute bottom-16 left-1/2 z-20 max-w-[80%] -translate-x-1/2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 shadow">
@@ -173,6 +213,7 @@ export default function ProyectoVista() {
             onFicha={() => { setSeleccion(null); setPestana("ficha"); }}
             onCerrar={() => setSeleccion(null)}
             onEvento={(ev) => hacer(() => api.evento(d.id, nodo.id, ev))}
+            onInvestigar={() => hacer(() => api.investigar(d.id, nodo.id))}
             documentos={d.documentos.filter((x) => x.nodo === nodo.id)}
             onSubir={(archivo, tipo, nota) => hacer(() => api.subirDocumento(d.id, nodo.id, archivo, tipo, nota))}
             onPunto={(obs, punto, respuesta, resuelto) => hacer(() => api.responderPunto(d.id, obs, punto, respuesta, resuelto))}

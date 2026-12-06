@@ -6,21 +6,23 @@ import functools
 import io
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
+from starlette.datastructures import UploadFile as Subida
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 load_dotenv(RAIZ / ".env")
 
 from croma_infra import CromaError  # noqa: E402
-from proyecto import carpeta, cartera, documentos, enlaces, motor, observaciones, predio  # noqa: E402
-from proyecto.extraccion import Fragmento, leer_pdf, llm_configurado  # noqa: E402
+from proyecto import actividad, carpeta, cartera, documentos, enlaces, especialistas, motor, observaciones, predio  # noqa: E402
+from proyecto.extraccion import Extraido, Fragmento, leer_pdf, llm_configurado  # noqa: E402
 from proyecto.ficha import CAMPOS, FUENTE_ARQUITECTO, PRIORIDAD, convertir  # noqa: E402
 from proyecto.organismos import deducidos  # noqa: E402
 from proyecto.plantilla import cargar as plantilla  # noqa: E402
@@ -63,12 +65,80 @@ def exclusivo(f):
     return interior
 
 
+def titular_activo(tarea: str):
+    def decorar(f):
+        @functools.wraps(f)
+        def interior(*args, **kwargs):
+            _proyecto(kwargs["id"])
+            with actividad.ejecutar(kwargs["id"], "agente_titular", "proyecto", tarea):
+                return f(*args, **kwargs)
+        return interior
+    return decorar
+
+
+_trabajadores = ThreadPoolExecutor(max_workers=4, thread_name_prefix="investigacion")
+
+
+def diferible(tarea: str):
+    """La web recibe un ID inmediatamente; los clientes existentes conservan respuesta síncrona."""
+    def decorar(f):
+        @functools.wraps(f)
+        def interior(*args, **kwargs):
+            if not kwargs.pop("asincrono", False):
+                return f(*args, **kwargs)
+            id = kwargs["id"]
+            _proyecto(id)
+            copias = []
+            for k, v in list(kwargs.items()):
+                if isinstance(v, Subida):
+                    contenido = v.file.read(MAX_PDF + 1)
+                    if len(contenido) > MAX_PDF:
+                        raise HTTPException(400, "El PDF pesa más de 20 MB.")
+                    copia = UploadFile(io.BytesIO(contenido), filename=v.filename, headers=v.headers)
+                    copias.append(copia)
+                    kwargs[k] = copia
+            t = actividad.Trabajo(id, "agente_orquestador", kwargs.get("nodo", "proyecto"), tarea)
+            terminado = threading.Event()
+
+            def latir():
+                while not terminado.wait(20):
+                    t.latir()
+
+            threading.Thread(target=latir, daemon=True, name=f"actividad-{t.id[:8]}").start()
+
+            def ejecutar():
+                try:
+                    t.paso(tarea)
+                    f(*args, **kwargs)
+                    t.terminar("listo", "Trabajo terminado; expediente actualizado")
+                except HTTPException as error:
+                    t.resultado = {"error": error.detail}
+                    t.terminar("error", str(error.detail))
+                except Exception:
+                    t.resultado = {"error": "La investigación se interrumpió; vuelve a intentarlo."}
+                    t.terminar("error", "La investigación se interrumpió; vuelve a intentarlo.")
+                finally:
+                    terminado.set()
+                    for copia in copias:
+                        copia.file.close()
+
+            _trabajadores.submit(ejecutar)
+            return JSONResponse(status_code=202, content={"tarea": t.id, "proyecto": id})
+        return interior
+    return decorar
+
+
 def detalle(p: cartera.Proyecto) -> dict:
     ficha = p.f
     orq = p.orquestador()
     aviso = ("Este proyecto perdió el historial de sus trámites. Reinicia el proyecto para volver a empezar."
              if orq and not orq.existe() else None)
     vista = motor.vista(ficha, orq)
+    for nodo in vista["nodos"]:
+        guardado = (nodo.get("propuesta") or {}).get("investigacion")
+        reciente = p.investigaciones.get(nodo["id"])
+        nodo["investigacion"] = max([x for x in (guardado, reciente) if x],
+                                    key=lambda x: x["fecha"], default=None)
     if observaciones.completar(vista, p.observaciones):  # observados sin puntos, de antes de los puntos
         cartera.guardar(p)
     ok, motivo = ficha.puede_confirmarse()
@@ -98,7 +168,8 @@ def detalle(p: cartera.Proyecto) -> dict:
             "predio": predio.contraste(ficha, p.predio), "croma": predio.croma_configurado(),
             "firecrawl": enlaces.firecrawl_configurado(),
             "aviso": aviso, "resumen": cartera.resumen(p), "grafo": observaciones.anotar(vista, p.observaciones, ficha),
-            "documentos": [documentos.publico(p.id, d) for d in p.documentos]}
+            "documentos": [documentos.publico(p.id, d) for d in p.documentos],
+            "actividad": actividad.listar(p.id)}
 
 
 # ---------------------------------------------------------------- cartera
@@ -130,26 +201,72 @@ def ver(id: str):
     return detalle(_proyecto(id))
 
 
+@app.get("/api/proyectos/{id}/actividad")
+def ver_actividad(id: str):
+    _proyecto(id)
+    return actividad.listar(id)
+
+
+@app.get("/api/proyectos/{id}/trabajos/{trabajo}")
+def ver_trabajo(id: str, trabajo: str):
+    _proyecto(id)
+    t = actividad.obtener(id, trabajo)
+    if t is None:
+        raise HTTPException(404, "Ese trabajo no existe en este proyecto")
+    return t
+
+
+def _guardar_informes(p, analisis):
+    for informe in analisis["informes"]:
+        p.investigaciones[informe["nodo"]] = informe
+
+
+def _actualizar_contexto(p):
+    if p.hilo:
+        p.orquestador().actualizar_contexto(p.f, especialistas.contexto(p))
+
+
+@app.post("/api/proyectos/{id}/nodos/{nodo}/investigar")
+@diferible("Coordinando la investigación del expediente")
+@exclusivo
+def investigar(id: str, nodo: str, asincrono: bool = False):
+    p = _proyecto(id)
+    n = next((n for n in plantilla().tramites() if n.id == nodo), None)
+    if n is None:
+        raise HTTPException(404, "Ese trámite no existe")
+    estado = p.orquestador().estado() if p.hilo else {}
+    p.investigaciones[nodo] = especialistas.revisar(n, p.f, especialistas.contexto(p),
+        recibidos=estado.get("documentos", {}), observaciones=p.observaciones)
+    return detalle(cartera.guardar(p))
+
+
 class Mensaje(BaseModel):
     texto: str
 
 
 def _modo_chat(p: cartera.Proyecto) -> dict:
     """Con el grafo oficial, el chat sigue: solo completa datos vacíos y conoce el avance de los trámites."""
+    informes = [{k: i[k] for k in ("agente", "nodo", "resumen", "acciones", "avisos", "comparaciones")}
+                for i in p.investigaciones.values()]
+    documentos_revisados = [{"nombre": d["nombre"], "id": d["id"], "comparaciones": d["analisis"]["comparaciones"]}
+                           for d in p.documentos if d.get("analisis")]
+    contexto = {"investigaciones": informes, "documentos_revisados": documentos_revisados}
     if not p.hilo:
-        return {}
+        return {"contexto": contexto} if informes or documentos_revisados else {}
     vista = motor.vista(p.f, p.orquestador())
     avance = [{"tramite": n["nombre"], "organismo": n["organismo"], "estado": n["estado"],
                "observaciones_pendientes": [x["texto"] for x in (observaciones.ultima(p.observaciones, n["id"]) or {}).get("puntos", [])
                                             if not x["resuelto"]],
                "falta_en_la_solicitud": (n.get("carpeta") or {}).get("faltan", [])}
               for n in vista["nodos"] if n["tipo"] == "tramite" and n.get("aplica") is True]
-    return {"confirmada": True, "contexto": {"tramites": avance}}
+    return {"confirmada": True, "contexto": {**contexto, "tramites": avance}}
 
 
 @app.post("/api/proyectos/{id}/mensaje")
+@diferible("Preparando la revisión del mensaje y sus documentos")
 @exclusivo
-def mensaje(id: str, m: Mensaje):
+@titular_activo("Leyendo el mensaje, consultando enlaces y revisando el contexto del proyecto")
+def mensaje(id: str, m: Mensaje, asincrono: bool = False):
     p = _proyecto(id)
     ficha = p.f
     fragmentos, lecturas = _con_links(m.texto)
@@ -162,6 +279,7 @@ def mensaje(id: str, m: Mensaje):
         respuesta["lecturas"] = lecturas
     p.ficha = ficha.a_dict()
     p.mensajes += [{"rol": "user", "texto": m.texto}, respuesta]
+    _actualizar_contexto(p)
     return detalle(cartera.guardar(p))
 
 
@@ -171,8 +289,10 @@ class Respuesta(BaseModel):
 
 
 @app.post("/api/proyectos/{id}/respuesta")
+@diferible("Preparando la revisión de la respuesta")
 @exclusivo
-def respuesta_rapida(id: str, r: Respuesta):
+@titular_activo("Revisando la respuesta y actualizando el contexto de los trámites")
+def respuesta_rapida(id: str, r: Respuesta, asincrono: bool = False):
     """Botones Sí/No de las preguntas del agente titular."""
     if r.clave not in CAMPOS or CAMPOS[r.clave].tipo is not bool:
         raise HTTPException(400, "solo se responden con botón las preguntas de sí o no")
@@ -184,6 +304,7 @@ def respuesta_rapida(id: str, r: Respuesta):
                           [respuesta_directa(r.clave, r.valor, pregunta)], **_modo_chat(p))
     p.ficha = ficha.a_dict()
     p.mensajes += [{"rol": "user", "texto": texto, "sobre": pregunta}, respuesta]
+    _actualizar_contexto(p)
     return detalle(cartera.guardar(p))
 
 
@@ -220,22 +341,31 @@ MAX_PDF = 20 * 1024 * 1024  # 20 MB
 
 
 @app.post("/api/proyectos/{id}/pdf")
+@diferible("Coordinando la lectura y comparación del PDF")
 @exclusivo
-def pdf(id: str, archivo: UploadFile = File(...)):
+def pdf(id: str, archivo: UploadFile = File(...), asincrono: bool = False):
     p = _proyecto(id)
     nombre = archivo.filename or "documento.pdf"
     if not (nombre.lower().endswith(".pdf") or archivo.content_type == "application/pdf"):
         raise HTTPException(400, "Solo se leen archivos PDF.")
     contenido, fragmentos = _leer_subida(archivo, nombre)
     ficha = p.f
-    p.documentos.append(documentos.nuevo(nombre, documentos.guardar(cartera.CARPETA / p.id, contenido), "fuente"))
+    doc = documentos.nuevo(nombre, documentos.guardar(cartera.CARPETA / p.id, contenido), "fuente")
+    p.documentos.append(doc)
+    cartera.guardar(p)  # el original permanece disponible aunque una consulta externa falle
+    analisis = especialistas.investigar_subida(p, doc, fragmentos, ficha)
+    _guardar_informes(p, analisis)
     if fragmentos:
-        respuesta = responder(ficha, fragmentos, f"Subí el documento {nombre}. Revísalo.", p.mensajes, **_modo_chat(p))
+        with actividad.ejecutar(p.id, "agente_titular", "proyecto", "Integrando la revisión del documento en la conversación"):
+            respuesta = responder(ficha, [], f"Subí el documento {nombre}. Revísalo.", p.mensajes,
+                                  directos=[Extraido(**d) for d in doc["datos_extraidos"]], **_modo_chat(p))
+            respuesta["meta"]["extraccion"] = analisis["metodo_extraccion"]
     else:
         respuesta = {"rol": "assistant",
                      "texto": f"{nombre} no tiene texto legible (¿es un escaneo?). Cuéntame los datos por aquí."}
     p.ficha = ficha.a_dict()
     p.mensajes += [{"rol": "user", "texto": f"📄 Subí {nombre}"}, respuesta]
+    _actualizar_contexto(p)
     return detalle(cartera.guardar(p))
 
 
@@ -264,12 +394,13 @@ def ver_documento(id: str, doc: str):
 
 
 @app.post("/api/proyectos/{id}/nodos/{nodo}/documentos")
+@diferible("Coordinando la revisión del documento recibido")
 @exclusivo
 def subir_documento(id: str, nodo: str, tipo: str = Form("resolucion"), nota: str | None = Form(None),
-                    archivo: UploadFile = File(...)):
+                    archivo: UploadFile = File(...), asincrono: bool = False):
     """Un PDF que llegó del organismo (resolución, observación) o un antecedente del trámite.
 
-    Solo se guarda y se muestra en el nodo: no cambia el estado del trámite ni la ficha.
+    Se investiga y compara con el expediente; no cambia el estado del trámite ni la ficha.
     """
     p = _proyecto(id)
     if nodo not in {n.id for n in plantilla().nodos}:
@@ -279,9 +410,14 @@ def subir_documento(id: str, nodo: str, tipo: str = Form("resolucion"), nota: st
     nombre = archivo.filename or "documento.pdf"
     if not (nombre.lower().endswith(".pdf") or archivo.content_type == "application/pdf"):
         raise HTTPException(400, "Solo se aceptan archivos PDF.")
-    contenido, _ = _leer_subida(archivo, nombre)
-    p.documentos.append(documentos.nuevo(nombre, documentos.guardar(cartera.CARPETA / p.id, contenido), tipo, nodo,
-                                         nota=(nota or "").strip() or None))
+    contenido, fragmentos = _leer_subida(archivo, nombre)
+    doc = documentos.nuevo(nombre, documentos.guardar(cartera.CARPETA / p.id, contenido), tipo, nodo,
+                           nota=(nota or "").strip() or None)
+    p.documentos.append(doc)
+    cartera.guardar(p)
+    analisis = especialistas.investigar_subida(p, doc, fragmentos, p.f)
+    _guardar_informes(p, analisis)
+    _actualizar_contexto(p)
     return detalle(cartera.guardar(p))
 
 
@@ -311,6 +447,7 @@ def editar(id: str, e: Edicion):
         raise HTTPException(409, f"{CAMPOS[e.clave].etiqueta} cambia qué trámites aplican, y el grafo ya es oficial: "
                                  "para eso hay que reiniciar el proyecto.")
     p.ficha = ficha.a_dict()
+    _actualizar_contexto(p)
     return detalle(cartera.guardar(p))
 
 
@@ -336,8 +473,9 @@ def conflicto(id: str, r: Resolucion):
 
 
 @app.post("/api/proyectos/{id}/confirmar")
+@diferible("Confirmando la ficha y despachando a los especialistas")
 @exclusivo
-def confirmar(id: str):
+def confirmar(id: str, asincrono: bool = False):
     p = _proyecto(id)
     if p.hilo:
         return detalle(p)
@@ -412,8 +550,9 @@ class Evento(BaseModel):
 
 
 @app.post("/api/proyectos/{id}/nodos/{nodo}")
+@diferible("Actualizando el trámite y coordinando sus agentes")
 @exclusivo
-def evento(id: str, nodo: str, ev: Evento):
+def evento(id: str, nodo: str, ev: Evento, asincrono: bool = False):
     p = _proyecto(id)
     o = p.orquestador()
     if o is None:
@@ -442,6 +581,7 @@ def evento(id: str, nodo: str, ev: Evento):
         if vacios:
             raise HTTPException(409, f"Falta en la solicitud: {', '.join(vacios)}. Complétalo en la ficha antes de enviar.")
     try:
+        _actualizar_contexto(p)
         o.responder(nodo, ev.tipo, **({"resultado": ev.resultado, "nota": ev.nota} if ev.tipo == "resolucion" else {}))
     except ValueError as error:
         raise HTTPException(409, str(error))
