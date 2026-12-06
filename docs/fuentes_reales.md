@@ -80,6 +80,33 @@ Se recuperaron dos documentos del SEA y un acta del CMN con Firecrawl. La lectur
 
 **Patrimonio pendiente.** Se localizaron referencias oficiales a monitoreo paleontológico de Monjitas en el acta CMN de 23-04-2025, pero Firecrawl no logró recuperar ese archivo. Esa pista no se incorpora como un nuevo hito verificado. Para cerrar zona típica se requiere CIP pertinente o delimitación oficial contrastada con el predio; los antecedentes arqueológicos y paleontológicos no bastan para decidirlo.
 
+### Croma para contrastar antecedentes del predio
+
+**Investigación de Vicenteuso19, 2026-12-06.** Verificada la documentación del proveedor mediante Firecrawl. Todavía no se ha probado una consulta autenticada a Croma ni se ha verificado el beneficio de créditos del evento. Fuente: [Croma, SII Mapas](https://docs.usecroma.com/guides/chile/sii-mapas). [Crear cuenta](https://platform.usecroma.com/sign-up).
+
+La consulta por comuna, manzana y predio documenta dirección, destino catastral, avalúo fiscal, superficies y coordenadas. La respuesta incluye período de valoración, `checked_at` y `served_from`; este último distingue copia, consulta a la fuente y respuesta antigua cuando la fuente falla (`stale`). La comuna admite nombre o código SII; no asumir código INE. La superficie de terreno tiene unidad propia y puede ser nula.
+
+```text
+POST https://api.croma.run/cl/sii-mapas/property/v1
+Authorization: Bearer <CROMA_API_KEY>
+Content-Type: application/json
+
+{"comuna": "<nombre o código SII>", "block": <manzana>, "lot": <predio>}
+```
+
+La clave se configura localmente como `CROMA_API_KEY`; el ejemplo anterior requiere sustituir los marcadores. No contiene un rol de proyecto verificado.
+
+**Propuesta de integración para la demo, pendiente de implementar:**
+
+1. Extraer comuna y rol del PDF y pedir confirmación al arquitecto. Considerar que puede haber varios roles o fusiones de predios.
+2. Consultar Croma y conservar respuesta, fecha, período, unidades y procedencia junto al expediente.
+3. Presentar datos del PDF y del catastro en columnas separadas. Una diferencia genera una tarea de conciliación; revisar fecha, versión y alcance antes de tratarla como error.
+4. Usar las coordenadas como punto de ubicación. Confirmar predio y geometría antes de decidir intersecciones con capas territoriales.
+
+**Límites de la propuesta.** El destino catastral no acredita los usos permitidos por PRC/CIP. El avalúo fiscal total no se toma automáticamente como avalúo del terreno para calcular aportes. Una consulta sin resultado, un valor nulo o una respuesta `stale` deben quedar visibles y no bloquear ni aprobar trámites. Para evaluar costo, créditos y acceso se requiere revisar el plan de la cuenta; no se afirma un beneficio activado.
+
+**Prueba siguiente:** escoger un rol confirmado de los casos reales, ejecutar una consulta y contrastarla con su expediente. No se presenta como integración funcional hasta completar esa prueba.
+
 ### Pendientes del bloque 1
 
 - Confirmar superficies y versiones con los antecedentes originales del expediente cuando se necesite fijar un valor único.
