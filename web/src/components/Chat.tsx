@@ -191,8 +191,8 @@ function Agente({ m, ultimo, activo, onSeleccion, onFicha, onSiNo, onEscribir }:
               <ChevronDown size={14} className="text-slate-400 transition group-open:rotate-180" />
             </summary>
             <dl className="divide-y divide-slate-100 border-t border-slate-100">
-              {m.anotados.map((a) => (
-                <div key={a.clave} className="flex items-center justify-between gap-3 px-3 py-1.5" title={a.cita ? `“${a.cita}”` : undefined}>
+              {m.anotados.map((a, i) => (
+                <div key={`${a.clave}-${i}`} className="flex items-center justify-between gap-3 px-3 py-1.5" title={a.cita ? `“${a.cita}”` : undefined}>
                   <dt className="text-slate-500">{a.dato}</dt>
                   <dd className="font-medium text-slate-900">{a.valor}{a.unidad ? ` ${a.unidad}` : ""}</dd>
                 </div>
