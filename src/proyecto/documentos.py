@@ -50,5 +50,21 @@ def ruta(doc: dict, carpeta_proyecto: Path) -> Path:
 
 def publico(proyecto_id: str, doc: dict) -> dict:
     """Lo que ve la web: sin datos de disco, con la URL para abrirlo."""
-    return {k: v for k, v in doc.items() if k not in ("archivo", "extracto")} | {
+    return {k: v for k, v in doc.items() if k not in ("archivo", "extracto", "fragmentos", "datos_extraidos")} | {
         "url": f"/api/proyectos/{proyecto_id}/documentos/{doc['id']}"}
+
+
+def fragmentos(doc: dict, carpeta_proyecto: Path):
+    """Conserva identidad y paginación original incluso en los extractos de ejemplo."""
+    from .extraccion import Fragmento, leer_pdf
+    if "fragmentos" in doc:
+        return [Fragmento(**f) for f in doc["fragmentos"]]
+    with ruta(doc, carpeta_proyecto).open("rb") as archivo:
+        leidos = leer_pdf(archivo, doc["fuente"])
+    paginas = doc.get("paginas")
+    if paginas:
+        for f in leidos:
+            n = int(f.fuente.rsplit(", p. ", 1)[1])
+            if n <= len(paginas):
+                f.fuente = f"{doc['fuente']}, p. {paginas[n - 1]}"
+    return leidos

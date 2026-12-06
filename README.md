@@ -40,6 +40,41 @@ Para probar el flujo: crear un proyecto en la cartera → en el chat, "Usar desc
 
 Tests: `python -m pytest -q`.
 
+### Agentes con expediente e investigación
+
+Al subir una memoria o un PDF a un trámite, se conserva el original, se extraen los
+datos con citas y páginas y se comparan con la ficha y los documentos anteriores.
+Las versiones se distinguen por ID aunque tengan el mismo nombre. Las diferencias
+quedan para revisión; la comparación no modifica una ficha confirmada ni aprueba trámites.
+
+Cada especialista recibe la ficha, los antecedentes, las observaciones y los documentos
+que llegaron por el grafo. Investiga su ámbito mediante Croma (artículos de BCN Ley
+Chile y predio SII para CIP) y Firecrawl (búsqueda y lectura de sitios del organismo).
+Con `VELUM_BASE_URL`, `VELUM_API_KEY` y `VELUM_MODEL`, el modelo elige herramientas
+adicionales, lee antecedentes y propone acciones con referencias a evidencia consultada.
+La investigación está acotada a ocho herramientas y cinco turnos por revisión, sin
+reintentos automáticos de llamadas cobradas. Sin modelo, o si un proveedor falla, el
+informe identifica la revisión parcial y conserva las comparaciones verificables.
+
+En el panel de cada trámite, **Investigar expediente y fuentes oficiales** permite
+revisar de nuevo con el contexto actualizado. Al confirmar la ficha o recibir una
+observación, los agentes despachados usan también este contexto. Las semillas de
+demostración conservan su historial simulado y no disparan consultas cobradas al sembrar.
+
+La actividad se guarda en `data/agentes.sqlite`: el icono del agente, su tarea actual
+y los pasos se muestran en el nodo y el panel de actividad mientras trabaja. La web
+consulta `/api/proyectos/{id}/actividad` por un canal independiente, incluso tras recargar.
+Los errores e interrupciones quedan identificados. Los informes, comparaciones y fuentes
+se conservan en el proyecto y se pueden abrir junto a los PDF originales.
+La web envía las operaciones largas con `?asincrono=true`: recibe HTTP 202 y un ID,
+y consulta `/api/proyectos/{id}/trabajos/{trabajo}` hasta terminar. El trabajo continúa
+si se cierra la pestaña; tras reiniciar el servidor, los trabajos interrumpidos se
+identifican como tales y se pueden volver a solicitar. Sin el parámetro, la API
+conserva la respuesta síncrona para scripts y clientes existentes.
+
+Contratos de integración: [Croma Ley Chile](https://docs.usecroma.com/guides/chile/leychile)
+y [Firecrawl Search](https://docs.firecrawl.dev/api-reference/endpoint/search).
+
 ### Datos
 
 - **En el repo:** `docs/data/plantilla_residencial.json` (grafo de trámites, fuente de verdad), `docs/fuentes_reales.md` (catálogo de requisitos por organismo y proyectos reales), `docs/fuentes/` (PDF de respaldo). Los 5 proyectos de ejemplo están en `src/proyecto/cartera.py`.

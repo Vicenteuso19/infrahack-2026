@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { api, type Detalle, type Mensaje } from "@/lib/api";
 import { ESTADOS } from "@/lib/estados";
+import { AnalisisDocumento } from "./InformeAgente";
 
 type Pendiente = { texto: string; sobre?: string; pdf?: boolean };
 
@@ -62,6 +63,7 @@ export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
             <Escribiendo pdf={pendiente.pdf} link={/https?:\/\//i.test(pendiente.texto)} />
           </>
         )}
+        {d.documentos.filter((doc) => !doc.nodo && doc.analisis).map((doc) => <AnalisisDocumento key={doc.id} documento={doc} />)}
         <div ref={fin} />
       </div>
 

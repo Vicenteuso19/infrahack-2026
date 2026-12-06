@@ -7,6 +7,7 @@ import { ESTADOS, TIPO_DOC } from "@/lib/estados";
 import { visor } from "@/lib/visor";
 import Documento from "./Documento";
 import { EditorPuntos, ObservacionVista } from "./Observacion";
+import InformeAgente, { AnalisisDocumento } from "./InformeAgente";
 
 const PORTALES: [string, string, string][] = [
   ["DOM en Línea", "https://domenlinea.minvu.cl", "Abrir DOM en Línea"],
@@ -15,10 +16,11 @@ const PORTALES: [string, string, string][] = [
 
 type Subir = (archivo: File, tipo: TipoDocumento, nota?: string) => Promise<boolean>;
 
-export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, documentos, onCerrar, onEvento, onFicha, onSubir, onPunto }: {
+export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, documentos, onCerrar, onEvento, onFicha, onSubir, onPunto, onInvestigar }: {
   nodo: NodoGrafo; nodos: NodoGrafo[]; proyecto: string; confirmada: boolean; ocupado: boolean; documentos: DocumentoPdf[];
   onCerrar: () => void; onEvento: (ev: Evento) => Promise<boolean>; onFicha: () => void; onSubir: Subir;
   onPunto: (obs: string, punto: string, respuesta: string, resuelto: boolean) => Promise<boolean>;
+  onInvestigar: () => Promise<boolean>;
 }) {
   const [puntos, setPuntos] = useState<PuntoNuevo[]>([]);
   const [adjunto, setAdjunto] = useState<File | null>(null);
@@ -63,6 +65,11 @@ export default function PanelNodo({ nodo, nodos, proyecto, confirmada, ocupado, 
       </div>
 
       <div className="flex-1 space-y-5 overflow-auto p-4 text-sm">
+        <button disabled={ocupado || nodo.actividad?.estado === "trabajando"} onClick={onInvestigar}
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40">
+          <Bot size={15} /> {nodo.actividad?.estado === "trabajando" ? nodo.actividad.tarea : "Investigar expediente y fuentes oficiales"}
+        </button>
+        {nodo.investigacion && <InformeAgente informe={nodo.investigacion} />}
         {c && (
           <div className={`flex gap-3 rounded-xl border p-3 ${c.borrador ? "border-slate-200 bg-slate-50" : "border-blue-200 bg-blue-50/60"}`}>
             <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${c.borrador ? "bg-slate-400" : "bg-gradient-to-br from-blue-500 to-indigo-600"}`}>
@@ -234,6 +241,7 @@ function Recibidos({ documentos, organismo, ocupado, onSubir }: {
               </span>
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${COLOR_DOC[x.tipo]}`}>{TIPO_DOC[x.tipo]}</span>
             </button>
+            <AnalisisDocumento documento={x} />
           </li>
         ))}
       </ul>
