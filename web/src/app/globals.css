@@ -87,6 +87,9 @@ body {
 /* grafo que se construye con cada decisión */
 @keyframes aparecer { from { opacity: 0; transform: scale(.85) translateX(-12px); } to { opacity: 1; transform: none; } }
 .aparecer { animation: aparecer .55s cubic-bezier(.2,.9,.3,1.2) both; }
+/* contenedores de etapa: sin transformar, para que React Flow mida bien sus conectores */
+@keyframes aparecer-suave { from { opacity: 0; } to { opacity: 1; } }
+.aparecer-suave { animation: aparecer-suave .5s ease-out both; }
 @keyframes desvanecer { to { opacity: 0; transform: scale(.9); filter: grayscale(1); } }
 .desvanecer { animation: desvanecer .9s ease-in forwards; }
 @keyframes trazar { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

@@ -134,15 +134,27 @@ class Mensaje(BaseModel):
     texto: str
 
 
+def _modo_chat(p: cartera.Proyecto) -> dict:
+    """Con el grafo oficial, el chat sigue: solo completa datos vacíos y conoce el avance de los trámites."""
+    if not p.hilo:
+        return {}
+    vista = motor.vista(p.f, p.orquestador())
+    avance = [{"tramite": n["nombre"], "organismo": n["organismo"], "estado": n["estado"],
+               "observaciones_pendientes": [x["texto"] for x in (observaciones.ultima(p.observaciones, n["id"]) or {}).get("puntos", [])
+                                            if not x["resuelto"]],
+               "falta_en_la_solicitud": (n.get("carpeta") or {}).get("faltan", [])}
+              for n in vista["nodos"] if n["tipo"] == "tramite" and n.get("aplica") is True]
+    return {"confirmada": True, "contexto": {"tramites": avance}}
+
+
 @app.post("/api/proyectos/{id}/mensaje")
 @exclusivo
 def mensaje(id: str, m: Mensaje):
     p = _proyecto(id)
-    _editable(p)
     ficha = p.f
     fragmentos, lecturas = _con_links(m.texto)
-    if fragmentos:
-        respuesta = responder(ficha, fragmentos, m.texto, p.mensajes)
+    if fragmentos or p.hilo:
+        respuesta = responder(ficha, fragmentos, m.texto, p.mensajes, **_modo_chat(p))
     else:
         respuesta = {"rol": "assistant",
                      "texto": "No pude leer el documento del link. Cuéntame los datos por aquí o sube el PDF."}
@@ -165,12 +177,11 @@ def respuesta_rapida(id: str, r: Respuesta):
     if r.clave not in CAMPOS or CAMPOS[r.clave].tipo is not bool:
         raise HTTPException(400, "solo se responden con botón las preguntas de sí o no")
     p = _proyecto(id)
-    _editable(p)
     ficha = p.f
     pregunta = CAMPOS[r.clave].pregunta
     texto = "Sí" if r.valor else "No"
     respuesta = responder(ficha, [], f"{pregunta} → {texto}", p.mensajes,
-                          [respuesta_directa(r.clave, r.valor, pregunta)])
+                          [respuesta_directa(r.clave, r.valor, pregunta)], **_modo_chat(p))
     p.ficha = ficha.a_dict()
     p.mensajes += [{"rol": "user", "texto": texto, "sobre": pregunta}, respuesta]
     return detalle(cartera.guardar(p))
@@ -212,7 +223,6 @@ MAX_PDF = 20 * 1024 * 1024  # 20 MB
 @exclusivo
 def pdf(id: str, archivo: UploadFile = File(...)):
     p = _proyecto(id)
-    _editable(p)
     nombre = archivo.filename or "documento.pdf"
     if not (nombre.lower().endswith(".pdf") or archivo.content_type == "application/pdf"):
         raise HTTPException(400, "Solo se leen archivos PDF.")
@@ -220,7 +230,7 @@ def pdf(id: str, archivo: UploadFile = File(...)):
     ficha = p.f
     p.documentos.append(documentos.nuevo(nombre, documentos.guardar(cartera.CARPETA / p.id, contenido), "fuente"))
     if fragmentos:
-        respuesta = responder(ficha, fragmentos, f"Subí el documento {nombre}. Revísalo.", p.mensajes)
+        respuesta = responder(ficha, fragmentos, f"Subí el documento {nombre}. Revísalo.", p.mensajes, **_modo_chat(p))
     else:
         respuesta = {"rol": "assistant",
                      "texto": f"{nombre} no tiene texto legible (¿es un escaneo?). Cuéntame los datos por aquí."}
@@ -293,7 +303,10 @@ def editar(id: str, e: Edicion):
         raise HTTPException(400, f"«{e.valor}» no es válido para {CAMPOS[e.clave].etiqueta}")
     ficha = p.f
     antes = (motor.aplicables(ficha), motor.indecisos(ficha))
+    confirmada = ficha.confirmada
     ficha.registrar(e.clave, e.valor, FUENTE_ARQUITECTO)
+    if p.hilo:
+        ficha.confirmada = confirmada  # completar un dato vacío no deshace la confirmación
     if p.hilo and (motor.aplicables(ficha), motor.indecisos(ficha)) != antes:
         raise HTTPException(409, f"{CAMPOS[e.clave].etiqueta} cambia qué trámites aplican, y el grafo ya es oficial: "
                                  "para eso hay que reiniciar el proyecto.")

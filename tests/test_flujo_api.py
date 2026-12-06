@@ -107,10 +107,7 @@ def test_confirmar_sin_decidir_trámites_da_400(api):
 
 
 @pytest.mark.parametrize("ruta,metodo,cuerpo", [
-    ("mensaje", "post", {"json": {"texto": "ahora son 200 viviendas"}}),
     ("conflicto", "post", {"json": {"clave": "viviendas", "indice": 0}}),
-    ("respuesta", "post", {"json": {"clave": "abre_vias", "valor": True}}),
-    ("pdf", "post", {"files": {"archivo": ("a.pdf", b"%PDF-1.4", "application/pdf")}}),
     ("ficha", "patch", {"json": {"clave": "viviendas", "valor": "200"}}),
 ])
 def test_ficha_confirmada_no_se_toca(api, ruta, metodo, cuerpo):
@@ -122,6 +119,36 @@ def test_ficha_confirmada_no_se_toca(api, ruta, metodo, cuerpo):
     assert despues["confirmada"] and despues["ficha"] == antes["ficha"]
     assert despues["grafo"]["nodos"] == antes["grafo"]["nodos"]
     assert despues["mensajes"] == antes["mensajes"]
+
+
+
+@pytest.mark.parametrize("ruta,cuerpo", [
+    ("mensaje", {"json": {"texto": "ahora son 200 viviendas"}}),
+    ("respuesta", {"json": {"clave": "abre_vias", "valor": True}}),
+])
+def test_con_la_ficha_confirmada_el_chat_sigue_sin_cambiar_lo_confirmado(api, ruta, cuerpo):
+    pid = confirmada(api)
+    antes = api.get(f"/api/proyectos/{pid}").json()
+    r = api.post(f"/api/proyectos/{pid}/{ruta}", **cuerpo)
+    assert r.status_code == 200, r.text
+    despues = r.json()
+    assert despues["confirmada"] and despues["ficha"] == antes["ficha"]
+    assert despues["grafo"]["nodos"] == antes["grafo"]["nodos"]
+    assert len(despues["mensajes"]) == len(antes["mensajes"]) + 2
+    assert despues["mensajes"][-1]["no_aplicados"], "el agente dice qué no anotó"
+
+
+def test_con_la_ficha_confirmada_el_chat_completa_un_dato_vacio(api):
+    pid = nuevo(api)
+    editar(api, pid, direccion="Monjitas 690", comuna="Santiago", viviendas=120, pisos=8, uso="residencial",
+           estacionamientos=80, superficie_construida_m2=9000, superficie_terreno_m2=1800, flujo_hora_punta_veh=90,
+           zona_tipica="no", intersecta_cauce="no", abre_vias="no", zona_saturada="si")
+    assert api.post(f"/api/proyectos/{pid}/confirmar").status_code == 200
+    antes = api.get(f"/api/proyectos/{pid}").json()
+    d = api.post(f"/api/proyectos/{pid}/mensaje", json={"texto": "Rol SII: 123-45"}).json()
+    rol = next(c for c in d["ficha"] if c["clave"] == "rol_sii")
+    assert rol["valor"] == "123-45" and d["confirmada"]
+    assert d["grafo"]["nodos"] != [] and [n["id"] for n in d["grafo"]["nodos"]] == [n["id"] for n in antes["grafo"]["nodos"]]
 
 
 def test_registrar_el_mismo_valor_no_desconfirma():

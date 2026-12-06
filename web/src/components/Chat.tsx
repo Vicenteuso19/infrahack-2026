@@ -48,7 +48,7 @@ export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
           ) : (
             <Agente
               key={i} m={m} ultimo={i === ultimo && !pendiente}
-              activo={!d.confirmada && !ocupado}
+              activo={!ocupado}
               onSeleccion={onSeleccion} onFicha={onFicha}
               onSiNo={(clave, valor, pregunta) =>
                 con({ texto: valor ? "Sí" : "No", sobre: pregunta }, () => api.responder(d.id, clave, valor))}
@@ -65,8 +65,12 @@ export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
         <div ref={fin} />
       </div>
 
-      {!d.confirmada ? (
-        <div className="border-t border-slate-200 bg-white p-3">
+      <div className="border-t border-slate-200 bg-white p-3">
+          {d.confirmada && (
+            <p className="mb-2 text-[11px]" style={{ color: ESTADOS.aprobado.texto }}>
+              Ficha confirmada: pregúntame por los trámites o dame un dato que falte. Los datos ya confirmados no cambian.
+            </p>
+          )}
           {!d.llm && <p className="mb-2 text-[11px] text-amber-700">Sin LLM configurado: la extracción usa reglas simples.</p>}
           <p className="mb-2 flex items-center gap-1 text-[11px] text-slate-500">
             <Link2 size={12} className="shrink-0" />
@@ -91,14 +95,14 @@ export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
             />
             <input
               ref={entrada} value={texto} onChange={(e) => setTexto(e.target.value)} disabled={ocupado}
-              placeholder={ocupado ? "El agente está respondiendo…" : "Escríbele al agente o pega el link de un documento…"}
+              placeholder={ocupado ? "El agente está respondiendo…" : d.confirmada ? "Pregunta por un trámite o completa un dato…" : "Escríbele al agente o pega el link de un documento…"}
               className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-slate-500 disabled:bg-slate-50"
             />
             <button disabled={ocupado || !texto.trim()} className="rounded-xl bg-slate-900 p-2.5 text-white disabled:opacity-30">
               <SendHorizontal size={18} />
             </button>
           </form>
-          {d.mensajes.length <= 1 && !pendiente && (
+          {!d.confirmada && d.mensajes.length <= 1 && !pendiente && (
             <button
               onClick={() => enviar("Es un edificio residencial de 12 pisos en Av. Providencia 1234, comuna de Providencia. Tiene 80 departamentos y 90 estacionamientos, con una superficie construida de 9.600 m2. El terreno de 1.800 m2 está en zona típica. No abre vías.")}
               className="mt-2 text-xs text-blue-700 hover:underline"
@@ -107,11 +111,6 @@ export default function Chat({ d, ocupado, hacer, onSeleccion, onFicha }: {
             </button>
           )}
         </div>
-      ) : (
-        <p className="border-t border-slate-200 bg-white p-3 text-xs" style={{ color: ESTADOS.aprobado.texto }}>
-          La ficha está confirmada. Las preguntas de los agentes llegan aquí.
-        </p>
-      )}
     </div>
   );
 }

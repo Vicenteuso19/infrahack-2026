@@ -32,18 +32,27 @@ def mostrar(valor) -> str:
 
 
 def responder(ficha: Ficha, fragmentos: list[Fragmento], mensaje: str | None = None,
-              historial: list[dict] | None = None, directos: list[Extraido] | None = None) -> dict:
+              historial: list[dict] | None = None, directos: list[Extraido] | None = None,
+              confirmada: bool = False, contexto: dict | None = None) -> dict:
     """Registra lo extraído en la ficha y devuelve el mensaje del agente titular.
 
     mensaje: lo que escribió el usuario (o una descripción, si subió un PDF).
     historial: mensajes anteriores [{rol, texto}], para que la conversación tenga hilo.
     directos: respuestas ya estructuradas (botones Sí/No), que no pasan por la extracción.
+    confirmada: con la ficha confirmada y el grafo oficial solo se completan datos vacíos que no
+    cambian qué trámites aplican; lo demás vuelve en «no_aplicados» y el agente lo explica.
+    contexto: estado de los trámites y observaciones, para responder preguntas sobre el avance.
     Devuelve {"rol", "texto", "anotados", "deducidos", "tramites", "preguntas", "conflictos", "meta"}.
     """
     antes = {t["id"]: t["aplica"] for t in _tramites(ficha)}
     extraidos, metodo = extraer(fragmentos) if fragmentos else ([], "respuesta directa")
     extraidos = [*(directos or []), *extraidos]
+    no_aplicados: list[dict] = []
+    if confirmada:
+        extraidos, no_aplicados = _solo_completar(ficha, extraidos)
     anotados = [e for e in extraidos if ficha.registrar(e.campo, e.valor, e.fuente, e.cita)]
+    if confirmada:
+        ficha.confirmada = True  # completar un dato vacío no deshace la confirmación
     deduc = deducidos(ficha)
     nuevos = {e.campo for e in anotados}
     avisar = [k for k in deduc if (k == "flujo_hora_punta_veh" and "viviendas" in nuevos)
@@ -65,6 +74,7 @@ def responder(ficha: Ficha, fragmentos: list[Fragmento], mensaje: str | None = N
         },
         "preguntas": preguntas,
         "conflictos": [CAMPOS[c].etiqueta for c in ficha.conflictos()],
+        "no_aplicados": no_aplicados,
     }
     hechos = {
         "datos_anotados": [f"{a['dato']}: {a['valor']}" for a in tarjetas["anotados"]],
@@ -72,7 +82,10 @@ def responder(ficha: Ficha, fragmentos: list[Fragmento], mensaje: str | None = N
         "datos_en_conflicto": tarjetas["conflictos"],
         "preguntas_pendientes": [p["texto"] for p in preguntas],
         "ficha_vacia": not ficha.datos,
-        "ficha_completa": bool(ficha.datos) and not preguntas and not ficha.conflictos(),
+        "ficha_completa": bool(ficha.datos) and not preguntas and not ficha.conflictos() and not confirmada,
+        "ficha_confirmada": confirmada,
+        "datos_no_aplicados": no_aplicados,
+        **({"avance": contexto} if contexto else {}),
         "ficha_actual": {CAMPOS[c].etiqueta: mostrar(d.valor) for c, d in ficha.datos.items()},
         "tramites_que_cambiaron_con_este_mensaje": [
             {"tramite": t["tramite"], "organismo": t["organismo"], "ahora_aplica": t["aplica"], "motivo": t["motivo"]}
@@ -90,6 +103,40 @@ def responder(ficha: Ficha, fragmentos: list[Fragmento], mensaje: str | None = N
         texto, redaccion = _texto_fijo(hechos), "texto fijo"
     return {"rol": "assistant", "texto": texto, **tarjetas,
             "completa": hechos["ficha_completa"], "meta": {"extraccion": metodo, "redaccion": redaccion}}
+
+
+def _solo_completar(ficha: Ficha, extraidos: list[Extraido]) -> tuple[list[Extraido], list[dict]]:
+    """Con la ficha confirmada: deja pasar los datos vacíos que no cambian el grafo oficial."""
+    from .motor import aplicables, indecisos
+
+    def grafo(f: Ficha):
+        return aplicables(f), indecisos(f)
+
+    prueba = Ficha.desde_dict(ficha.a_dict())
+    oficial = grafo(prueba)
+    ok, no = [], []
+    for e in extraidos:
+        if e.campo not in CAMPOS:
+            continue
+        try:
+            valor = convertir(e.campo, e.valor)
+        except ValueError:
+            continue
+        etiqueta, actual = CAMPOS[e.campo].etiqueta, ficha.datos.get(e.campo)
+        if actual is not None:
+            if actual.valor != valor:
+                no.append({"dato": etiqueta, "valor": mostrar(valor), "confirmado": mostrar(actual.valor),
+                           "motivo": "ya está confirmado; cambiarlo todavía no se puede (vendrá con los cambios registrados)"})
+            continue
+        respaldo = prueba.a_dict()
+        prueba.registrar(e.campo, e.valor, e.fuente, e.cita)
+        if grafo(prueba) != oficial:
+            prueba = Ficha.desde_dict(respaldo)
+            no.append({"dato": etiqueta, "valor": mostrar(valor), "confirmado": None,
+                       "motivo": "cambiaría qué trámites aplican y el grafo ya es oficial: habría que reiniciar el proyecto"})
+            continue
+        ok.append(e)
+    return ok, no
 
 
 def respuesta_directa(clave: str, valor: bool, pregunta: str) -> Extraido:
@@ -169,6 +216,10 @@ Qué decir:
 - Si "ficha_vacia" es verdadero, invita a describir el proyecto con sus palabras (dirección, comuna,
   pisos, viviendas, superficies) o a subir la memoria en PDF.
 - Si "ficha_completa" es verdadero, invita a revisar la ficha y pulsar "Confirmar ficha y arrancar trámites".
+- Si "ficha_confirmada" es verdadero, los trámites ya están en curso: no invites a confirmar. Solo se
+  anotan datos que faltaban. Si hay "datos_no_aplicados", di cuáles no anotaste, con su valor confirmado
+  y el motivo, en pocas palabras. Si preguntan por el avance, responde con "avance" (estado de cada
+  trámite y observaciones pendientes).
 
 Reglas que no puedes romper:
 - Usa SOLO la información de HECHOS. No inventes trámites, normas, plazos, montos ni datos del proyecto.
@@ -198,6 +249,10 @@ def _texto_fijo(h: dict) -> str:
         return ("Cuéntame el proyecto con tus palabras (dirección, comuna, pisos, viviendas, superficies) "
                 "o sube la memoria en PDF.")
     lineas = ["Listo, actualicé la ficha." if h["datos_anotados"] else "No encontré datos nuevos del proyecto en eso."]
+    for n in h.get("datos_no_aplicados", []):
+        lineas.append(f"No anoté {n['dato']} = {n['valor']}"
+                      + (f" (la ficha confirmada dice {n['confirmado']})" if n["confirmado"] else "")
+                      + f": {n['motivo']}.")
     if h["datos_en_conflicto"]:
         lineas.append("Hay datos que no calzan entre fuentes: elige el correcto en la pestaña Ficha.")
     if h["preguntas_pendientes"]:

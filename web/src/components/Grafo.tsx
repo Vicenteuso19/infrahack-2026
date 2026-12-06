@@ -6,16 +6,39 @@ import {
   getSmoothStepPath, useReactFlow,
   type Edge, type EdgeProps, type Node, type NodeProps,
 } from "@xyflow/react";
-import { Bot, Check, CircleDashed, Clock, Eye, EyeOff, FileText, Hourglass, Play, TriangleAlert, X } from "lucide-react";
+import { Bot, Check, ChevronsLeftRight, CircleDashed, Clock, Eye, EyeOff, FileText, Hourglass, Minus, Play, TriangleAlert, X } from "lucide-react";
 import type { AristaGrafo, NodoGrafo } from "@/lib/api";
 import { ESTADOS } from "@/lib/estados";
 
-const ANCHO = 210;
-const SEP_X = 265;
-const SEP_Y = 92;
+const ANCHO = 220;
+const SUB_X = 270; // entre columnas dentro de una etapa
+const GAP_X = 64; // entre etapas
+const FILA = 104;
+const PAD = 18;
+const CAB = 66; // encabezado de la etapa
+const CHIP = 30; // espacio para la decisión sobre el nodo
+const PLEGADA = { ancho: 250, alto: 96 };
 const PASO_MS = 520; // separación entre olas al reproducir
 
+// Etapas del proceso: agrupan los trámites por la columna que les da la plantilla.
+const ETAPAS = [
+  { id: "datos", titulo: "Datos del proyecto", columnas: [0, 1] },
+  { id: "previo", titulo: "Certificado previo", columnas: [2] },
+  { id: "autorizaciones", titulo: "Autorizaciones y estudios", columnas: [3] },
+  { id: "permiso", titulo: "Permiso de edificación", columnas: [4] },
+  { id: "obra", titulo: "Obra y especialidades", columnas: [5] },
+  { id: "recepcion", titulo: "Recepción final", columnas: [6] },
+] as const;
+type IdEtapa = (typeof ETAPAS)[number]["id"];
+const etapaDe = (n: NodoGrafo): IdEtapa =>
+  (ETAPAS.find((e) => (e.columnas as readonly number[]).includes(n.columna)) ?? ETAPAS[ETAPAS.length - 1]).id;
+
 type DatosNodo = { nodo: NodoGrafo; seleccionado: boolean; retraso: number; saliendo: boolean };
+type Tono = "ok" | "obs" | "neutro";
+type DatosEtapa = {
+  titulo: string; resumen: string; tono: Tono; plegada: boolean; estados: NodoGrafo["estado"][];
+  ancho: number; alto: number; retraso: number; onPlegar: () => void;
+};
 type DatosArista = { retraso: number; color: string; ancho: number; estilo: React.CSSProperties; vivo: boolean; opacidad: number };
 
 const ICONO = {
@@ -66,7 +89,7 @@ function Estacion({ data }: NodeProps<Node<DatosNodo>>) {
             {gris ? <span className="text-sm font-bold">?</span> : <Icono size={15} strokeWidth={2.4} />}
           </span>
           <div className="min-w-0">
-            <div className={`truncate text-[13px] font-medium leading-tight ${descartado ? "line-through" : ""}`}>{nodo.nombre}</div>
+            <div className={`line-clamp-2 text-[13px] font-medium leading-tight ${descartado ? "line-through" : ""}`}>{nodo.nombre}</div>
             <div className="truncate text-[11px] text-slate-500">
               {nodo.organismo} · <span style={{ color: e.texto }}>{nodo.tipo === "entrada" ? (nodo.estado === "aprobado" ? "Confirmado" : "En edición") : e.etiqueta}</span>
             </div>
@@ -83,6 +106,54 @@ function Estacion({ data }: NodeProps<Node<DatosNodo>>) {
           </span>
         )}
         <Handle type="source" position={Position.Right} />
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- etapa (contenedor o tarjeta plegada)
+
+const TONO: Record<Tono, { borde: string; fondo: string; titulo: string; resumen: string }> = {
+  ok: { borde: "#86efac", fondo: "rgba(240,253,244,0.55)", titulo: "#166534", resumen: "#15803d" },
+  obs: { borde: "#fca5a5", fondo: "rgba(254,242,242,0.55)", titulo: "#991b1b", resumen: "#b91c1c" },
+  neutro: { borde: "#cbd5e1", fondo: "rgba(241,245,249,0.6)", titulo: "#334155", resumen: "#64748b" },
+};
+
+function Etapa({ data }: NodeProps<Node<DatosEtapa>>) {
+  const t = TONO[data.tono];
+  const boton = (
+    <button
+      onClick={(e) => { e.stopPropagation(); data.onPlegar(); }}
+      title={data.plegada ? "Ver los trámites de esta etapa" : "Plegar la etapa en una tarjeta"}
+      className="nodrag rounded-md p-1 text-slate-500 hover:bg-white hover:text-slate-900"
+    >
+      {data.plegada ? <ChevronsLeftRight size={15} /> : <Minus size={15} />}
+    </button>
+  );
+  return (
+    <div className="aparecer-suave" style={{ animationDelay: `${data.retraso}ms` }}>
+      <div
+        className={`relative rounded-2xl ${data.plegada ? "bg-white shadow-md" : ""}`}
+        style={{ width: data.ancho, height: data.alto, border: `1.5px ${data.plegada ? "solid" : "dashed"} ${t.borde}`,
+                 background: data.plegada ? "#fff" : t.fondo }}
+      >
+        <Handle type="target" position={Position.Left} style={data.plegada ? undefined : { top: CAB / 2 }} />
+        <div className="flex items-start gap-2 px-4 pt-3">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[14px] font-bold leading-tight" style={{ color: t.titulo }} title={data.titulo}>{data.titulo}</div>
+            <div className="mt-0.5 truncate text-[12px] font-medium" style={{ color: t.resumen }}>{data.resumen}</div>
+          </div>
+          {boton}
+        </div>
+        {data.plegada && (
+          <div className="flex flex-wrap gap-1.5 px-4 pt-3">
+            {data.estados.map((e, i) => (
+              <span key={i} className="h-3 w-3 rounded-full" title={ESTADOS[e].etiqueta}
+                style={{ background: e === "aprobado" ? ESTADOS[e].color : ESTADOS[e].suave, border: `1.5px solid ${ESTADOS[e].color}` }} />
+            ))}
+          </div>
+        )}
+        <Handle type="source" position={Position.Right} style={data.plegada ? undefined : { top: CAB / 2 }} />
       </div>
     </div>
   );
@@ -116,7 +187,7 @@ function Trazo(props: EdgeProps<Edge<DatosArista>>) {
   );
 }
 
-const tiposNodo = { estacion: Estacion };
+const tiposNodo = { estacion: Estacion, etapa: Etapa };
 const tiposArista = { trazo: Trazo };
 
 const ESTILO_ARISTA: Record<AristaGrafo["tipo"], React.CSSProperties> = {
@@ -203,33 +274,106 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada }: P
   const retraso = (id: string) => (escalonada ? (ola[id] ?? 0) * PASO_MS : 0);
 
   const porId = useMemo(() => Object.fromEntries(nodos.map((n) => [n.id, n])), [nodos]);
+  const [plegadas, setPlegadas] = useState<Set<IdEtapa>>(new Set());
+  const plegar = (id: IdEtapa) => setPlegadas((p) => { const q = new Set(p); if (q.has(id)) q.delete(id); else q.add(id); return q; });
 
-  const rfNodos: Node<DatosNodo>[] = nodos.filter((n) => visibles.has(n.id)).map((n) => ({
-    id: n.id, type: "estacion", position: { x: n.columna * SEP_X, y: n.carril * SEP_Y },
+  // Cada etapa con sus nodos visibles; dentro, filas compactas según el carril de la plantilla.
+  const enGrafo = nodos.filter((n) => visibles.has(n.id));
+  const etapas = ETAPAS.map((e) => ({ ...e, nodos: enGrafo.filter((n) => etapaDe(n) === e.id) })).filter((e) => e.nodos.length);
+  const pos: Record<string, { x: number; y: number }> = {};
+  const caja: Record<string, { x: number; ancho: number; alto: number }> = {};
+  let x = 0;
+  for (const e of etapas) {
+    const cols = [...new Set(e.nodos.map((n) => n.columna))].sort((p, q) => p - q);
+    const carriles = [...new Set(e.nodos.map((n) => n.carril))].sort((p, q) => p - q);
+    const ancho = plegadas.has(e.id) ? PLEGADA.ancho : PAD * 2 + ANCHO + (cols.length - 1) * SUB_X;
+    const alto = plegadas.has(e.id) ? PLEGADA.alto : CAB + carriles.length * FILA - FILA + CHIP + 70 + PAD;
+    caja[e.id] = { x, ancho, alto };
+    for (const n of e.nodos) pos[n.id] = { x: x + PAD + cols.indexOf(n.columna) * SUB_X, y: CAB + CHIP + carriles.indexOf(n.carril) * FILA };
+    x += ancho + GAP_X;
+  }
+  const etapaVisible = Object.fromEntries(enGrafo.map((n) => [n.id, etapaDe(n)])) as Record<string, IdEtapa>;
+  const alias = (id: string) => (plegadas.has(etapaVisible[id]) ? `etapa:${etapaVisible[id]}` : id);
+
+  const resumenEtapa = (e: (typeof etapas)[number]) => {
+    const tramites = e.nodos.filter((n) => n.tipo === "tramite" && n.estado !== "descartado");
+    const obs = tramites.filter((n) => n.estado === "observado").length;
+    if (!tramites.length) {
+      const listos = e.nodos.filter((n) => n.estado === "aprobado").length;
+      return { resumen: listos === e.nodos.length ? "Confirmados" : `${listos} de ${e.nodos.length} confirmados`,
+               tono: (listos === e.nodos.length ? "ok" : "neutro") as Tono, estados: e.nodos.map((n) => n.estado) };
+    }
+    const ok = tramites.filter((n) => n.estado === "aprobado").length;
+    const texto = tramites.length === 1 ? ESTADOS[tramites[0].estado].etiqueta : `${ok} de ${tramites.length} aprobados`;
+    return { resumen: texto + (obs ? ` · ${obs} observado${obs > 1 ? "s" : ""}` : ""),
+             tono: (obs ? "obs" : ok === tramites.length ? "ok" : "neutro") as Tono, estados: tramites.map((n) => n.estado) };
+  };
+  const estadoEtapa: Record<string, NodoGrafo["estado"]> = {};
+
+  const rfEtapas: Node<DatosEtapa>[] = etapas.map((e) => {
+    const r = resumenEtapa(e);
+    estadoEtapa[`etapa:${e.id}`] = r.tono === "ok" ? "aprobado" : r.tono === "obs" ? "observado" : "pendiente";
+    return {
+      id: `etapa:${e.id}`, type: "etapa", position: { x: caja[e.id].x, y: 0 }, draggable: false, selectable: false,
+      zIndex: plegadas.has(e.id) ? 1 : -1,
+      data: { titulo: e.titulo, ...r, plegada: plegadas.has(e.id), ancho: caja[e.id].ancho, alto: caja[e.id].alto,
+              retraso: Math.min(...e.nodos.map((n) => retraso(n.id))), onPlegar: () => plegar(e.id) },
+    };
+  });
+
+  const rfNodos: Node<DatosNodo>[] = enGrafo.filter((n) => !plegadas.has(etapaVisible[n.id])).map((n) => ({
+    id: n.id, type: "estacion", position: pos[n.id],
     data: { nodo: n, seleccionado: n.id === seleccion, retraso: retraso(n.id), saliendo: saliendo.has(n.id) },
     draggable: false,
   }));
 
-  const rfAristas: Edge<DatosArista>[] = aristas
-    .filter((a) => visibles.has(a.origen) && visibles.has(a.destino) && !saliendo.has(a.destino) && !saliendo.has(a.origen))
-    .map((a, i) => {
-      const o = porId[a.origen];
-      const dst = porId[a.destino];
-      const fluye = o?.estado === "aprobado";
-      const vivo = fluye && ["en_curso", "esperando", "observado"].includes(dst?.estado ?? "");
-      const color = !a.activa ? "#cbd5e1" : fluye ? "#16a34a" : dst?.estado === "falta_dato" ? "#f59e0b" : "#94a3b8";
-      return {
-        id: `${a.origen}-${a.destino}-${i}`, source: a.origen, target: a.destino, type: "trazo",
-        data: {
-          retraso: Math.max(0, retraso(a.destino) - PASO_MS + 120), color, vivo,
-          ancho: fluye && a.activa ? 2.5 : 1.5, opacidad: a.activa ? 1 : 0.5, estilo: ESTILO_ARISTA[a.tipo],
-        },
-        markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
-      };
-    });
+  // Aristas: las que entran a una etapa plegada van a su tarjeta; si un nodo alimenta a 3 o más
+  // trámites de otra etapa, llega una sola línea al borde del contenedor. Sin duplicados.
+  const vigentes = aristas.filter((a) => visibles.has(a.origen) && visibles.has(a.destino) && !saliendo.has(a.destino) && !saliendo.has(a.origen));
+  const haciaEtapa: Record<string, number> = {};
+  for (const a of vigentes) {
+    const de = etapaVisible[a.destino];
+    if (etapaVisible[a.origen] !== de && !plegadas.has(de)) haciaEtapa[`${alias(a.origen)}>${de}`] = (haciaEtapa[`${alias(a.origen)}>${de}`] ?? 0) + 1;
+  }
+  const desdeEtapa: Record<string, Set<string>> = {};
+  for (const a of vigentes) {
+    const eo = etapaVisible[a.origen];
+    const d = alias(a.destino);
+    if (eo !== etapaVisible[a.destino] && !plegadas.has(eo)) (desdeEtapa[`${eo}>${d}`] ??= new Set()).add(a.origen);
+  }
+  const estadoDe = (id: string) => estadoEtapa[id] ?? porId[id]?.estado;
+  const unidas = new Map<string, { origen: string; destino: string; a: AristaGrafo[]; retraso: number }>();
+  for (const a of vigentes) {
+    const eo = etapaVisible[a.origen];
+    const de = etapaVisible[a.destino];
+    const o = (desdeEtapa[`${eo}>${alias(a.destino)}`]?.size ?? 0) >= 3 ? `etapa:${eo}` : alias(a.origen);
+    const d = haciaEtapa[`${o}>${de}`] >= 3 ? `etapa:${de}` : alias(a.destino);
+    if (o === d || (o.startsWith("etapa:") && o === `etapa:${de}`)) continue;
+    const k = `${o}>${d}`;
+    const u = unidas.get(k) ?? { origen: o, destino: d, a: [], retraso: Infinity };
+    u.a.push(a);
+    u.retraso = Math.min(u.retraso, retraso(a.destino));
+    unidas.set(k, u);
+  }
+  const rfAristas: Edge<DatosArista>[] = [...unidas.values()].map((u) => {
+    const activa = u.a.some((a) => a.activa);
+    const fluye = estadoDe(u.origen) === "aprobado";
+    const destinos = u.a.map((a) => porId[a.destino]?.estado);
+    const vivo = fluye && destinos.some((e) => ["en_curso", "esperando", "observado"].includes(e ?? ""));
+    const color = !activa ? "#cbd5e1" : fluye ? "#16a34a" : destinos.every((e) => e === "falta_dato") ? "#f59e0b" : "#94a3b8";
+    const tipo = (u.a.find((a) => a.tipo === "alimenta" || a.tipo === "precede") ?? u.a[0]).tipo;
+    return {
+      id: `${u.origen}>${u.destino}`, source: u.origen, target: u.destino, type: "trazo",
+      data: {
+        retraso: Math.max(0, u.retraso - PASO_MS + 120), color, vivo,
+        ancho: fluye && activa ? 2.5 : 1.5, opacidad: activa ? 1 : 0.5, estilo: ESTILO_ARISTA[tipo],
+      },
+      markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
+    };
+  });
 
   // Reencuadra con suavidad cuando aparecen o desaparecen nodos.
-  const firma = [...visibles].sort().join(",");
+  const firma = [...visibles].sort().join(",") + "|" + [...plegadas].sort().join(",");
   useEffect(() => {
     const t = setTimeout(() => fitView({ padding: 0.14, duration: 600, maxZoom: 1 }), 120);
     return () => clearTimeout(t);
@@ -240,11 +384,11 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada }: P
   return (
     <ReactFlow
       key={repro.clave}
-      nodes={rfNodos}
+      nodes={[...rfEtapas, ...rfNodos] as Node[]}
       edges={rfAristas}
       nodeTypes={tiposNodo}
       edgeTypes={tiposArista}
-      onNodeClick={(_, n) => onSeleccion(n.id)}
+      onNodeClick={(_, n) => { if (n.type !== "etapa") onSeleccion(n.id); }}
       onPaneClick={() => onSeleccion(null)}
       fitView
       fitViewOptions={{ padding: 0.14, maxZoom: 1 }}
@@ -262,6 +406,15 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada }: P
           >
             <Play size={13} /> Ver cómo se decidió
           </button>
+          {etapas.length > 1 && (
+            <button
+              onClick={() => setPlegadas(plegadas.size ? new Set() : new Set(etapas.map((e) => e.id)))}
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-slate-600 hover:bg-slate-100"
+            >
+              {plegadas.size ? <ChevronsLeftRight size={13} /> : <Minus size={13} />}
+              {plegadas.size ? "Desplegar etapas" : "Plegar etapas"}
+            </button>
+          )}
           {descartados > 0 && !vacia && (
             <button
               onClick={() => setVerDescartados(!verDescartados)}
