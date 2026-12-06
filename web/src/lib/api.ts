@@ -184,6 +184,18 @@ const json = (method: string, body?: unknown): RequestInit => ({
 export const api = {
   guardarUbicacion: (id:string, punto:{lat:number;lon:number;direccion:string;comuna:string;origen:string}) =>
     pedir<Detalle>(`/proyectos/${id}/ubicacion`,json("PUT",punto)),
+  voz: () => pedir<{ configurada: boolean }>("/voz"),
+  transcribir: (audio: Blob) => {
+    const f = new FormData();
+    const ext = audio.type.includes("mp4") ? "mp4" : audio.type.includes("ogg") ? "ogg" : "webm";
+    f.append("audio", audio, `voz.${ext}`);
+    return pedir<{ texto: string }>("/voz/transcribir", { method: "POST", body: f });
+  },
+  hablar: async (texto: string): Promise<Blob> => {
+    const r = await fetch("/api/voz/hablar", { cache: "no-store", ...json("POST", { texto }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail ?? `Error ${r.status}`);
+    return r.blob();
+  },
   cartera: () => pedir<Resumen[]>("/cartera"),
   reiniciar: () => pedir<Resumen[]>("/cartera/reiniciar", json("POST")),
   crear: (nombre: string) => pedir<Detalle>("/proyectos", json("POST", { nombre })),
