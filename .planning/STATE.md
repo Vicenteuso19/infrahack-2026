@@ -12,16 +12,18 @@ See: .planning/PROJECT.md (updated 2026-12-06)
 Phase: 0 (Información real) en curso; fase 1 (bases) en pausa por la hackatón
 Plan: 00-TAREAS.md (3 bloques: proyectos reales, reglas y plazos, requisitos por organismo)
 Status: In progress
-Last activity: 2026-12-06 — Ainsdev: bloque 2, fuentes oficiales y fichas normativas; corregidos SEA, aporte, plazos y dependencias DOM en documentación/CSV. Pendientes normativos delimitados en docs/fuentes_reales.md; fase 0 sigue en curso y faltan entregas de bloques 1 y 3.
+Last activity: 2026-12-06 — Integrados los tres bloques: proyectos de Vicenteuso19, reglas de Ainsdev y formularios de Alonsito1911. Bloque 1 alcanza cinco proyectos y seis PDF técnicos; se añadió la RCA favorable de la modificación de Monjitas. La fase 0 conserva pendientes de validación y conciliación entre fuentes.
 
 ## Hecho
 
 - Paso 1 (ficha del proyecto): `app/app.py`, `src/proyecto/{ficha,extraccion,organismos}.py`, `tests/test_paso1.py`. Ver `docs/paso1.md`.
 - Bloque 2 de fase 0 (Ainsdev): evidencia normativa en `docs/fuentes_reales.md` y `docs/fuentes/reglas/`; reglas y dependencias corregidas en documentación, con dudas explícitas. Sin cambios de código del producto.
+- Bloque 1 de fase 0 (Vicenteuso19): cinco proyectos reales RM, seis extractos PDF con texto y cronologías con evidencia en `docs/fuentes_reales.md`. Meta mínima cumplida; estado actual y zona típica de cada caso siguen por verificar.
+- Bloque 3 de fase 0 (Alonsito1911): catálogo de requisitos y canales, con formularios oficiales en `docs/fuentes/formularios/`, integrado desde el commit `5f6716c`.
 
 ## Siguiente
 
-1. Fase 0: llenar `docs/fuentes_reales.md` (los 3 bloques).
+1. Fase 0: conciliar diferencias entre bloques 2 y 3 sobre hitos de RCA/CMN y tasas IMIV; mantener las dudas sin prueba fuera de decisiones automáticas. Las tres entregas ya están incorporadas.
 2. Datos de la cartera: inmobiliaria → proyectos → trámites (nodo, organismo, canal, estado, depende_de, responsable, historial), con proyectos de ejemplo basados en casos reales.
 3. Interfaz de la cartera y sesión del encargado por proyecto.
 4. Grafo de trámites por proyecto.
