@@ -42,3 +42,21 @@ body {
 .rombo { animation: rombo .4s ease-out both; }
 @keyframes ola { 0% { box-shadow: 0 0 0 0 rgba(22,163,74,.55); } 100% { box-shadow: 0 0 0 14px rgba(22,163,74,0); } }
 .ola { animation: ola 1s ease-out both; }
+
+/* Movimiento discreto, reservado a solicitudes que siguen pendientes. */
+@keyframes actividad-entrada { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes actividad-pulso { 50% { box-shadow: 0 0 0 4px rgb(59 130 246 / 12%); } }
+@keyframes actividad-giro { to { transform: rotate(360deg); } }
+@keyframes actividad-barrido { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
+@keyframes actividad-punto { 0%, 70%, 100% { opacity: .3; transform: translateY(0); } 35% { opacity: 1; transform: translateY(-2px); } }
+.actividad-entrada { animation: actividad-entrada .2s ease-out both; }
+.actividad-pulso { animation: actividad-pulso 2.4s ease-in-out infinite; }
+.actividad-giro { animation: actividad-giro 1.8s linear infinite; }
+.actividad-barrido { animation: actividad-barrido 2.4s ease-in-out infinite; }
+.actividad-puntos i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; animation: actividad-punto 1.5s ease-in-out infinite; }
+.actividad-puntos i:nth-child(2) { animation-delay: .15s; }
+.actividad-puntos i:nth-child(3) { animation-delay: .3s; }
+@media (prefers-reduced-motion: reduce) {
+  .actividad-entrada, .actividad-pulso, .actividad-giro, .actividad-barrido, .actividad-puntos i { animation: none; }
+  .actividad-barrido { width: 100%; opacity: .5; }
+}

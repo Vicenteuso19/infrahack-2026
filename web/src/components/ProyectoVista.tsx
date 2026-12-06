@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Activity, ArrowLeft, CheckCircle2, Lock, MessageSquare, Table2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Lock, MessageSquare, Table2 } from "lucide-react";
 import { api, type Detalle } from "@/lib/api";
 import Chat from "./Chat";
 import Grafo, { Leyenda } from "./Grafo";
@@ -11,6 +11,7 @@ import PanelNodo from "./PanelNodo";
 import PanelEntrada from "./PanelEntrada";
 import Ficha from "./Ficha";
 import Marca from "./Marca";
+import ActividadAgentes from "./ActividadAgentes";
 
 export default function ProyectoVista() {
   const { id } = useParams<{ id: string }>();
@@ -19,7 +20,6 @@ export default function ProyectoVista() {
   const [ocupado, setOcupado] = useState(false);
   const [pestana, setPestana] = useState<"chat" | "ficha">("chat");
   const [seleccion, setSeleccion] = useState<string | null>(null);
-  const [verBitacora, setVerBitacora] = useState(false);
 
   useEffect(() => {
     api.proyecto(id).then((x) => {
@@ -122,23 +122,7 @@ export default function ProyectoVista() {
           <Grafo nodos={d.grafo.nodos} aristas={d.grafo.aristas} seleccion={seleccion} onSeleccion={setSeleccion}
             vacia={d.ficha.every((c) => c.valor == null)} confirmada={d.confirmada} />
 
-          {d.grafo.bitacora.length > 0 && (
-            <div className="absolute bottom-3 left-4 z-10 w-[420px] max-w-[60%]">
-              <button
-                onClick={() => setVerBitacora(!verBitacora)}
-                className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm"
-              >
-                <Activity size={13} /> Actividad de los agentes ({d.grafo.bitacora.length})
-              </button>
-              {verBitacora && (
-                <ol className="mt-2 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-sm">
-                  {[...d.grafo.bitacora].reverse().map((b, i) => (
-                    <li key={i} className="border-b border-slate-100 py-1 last:border-0">{b}</li>
-                  ))}
-                </ol>
-              )}
-            </div>
-          )}
+          <ActividadAgentes d={d} ocupado={ocupado} seleccion={seleccion} onSeleccion={setSeleccion} />
 
           {error && (
             <div className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 shadow">
