@@ -109,7 +109,9 @@ def _imiv(f: Ficha) -> Consulta:
     categoria = categoria_imiv(flujo)
     if categoria is None:
         return Consulta(nodo, org, tram, False,
-                        f"Exento: {_num(flujo)} veh/h es menos de 20 en hora punta ({origen}).")
+                        f"Exento por vehículos: {_num(flujo)} veh/h es menos de 20 en hora punta ({origen}). "
+                        "La exención exige además menos de 40 viajes/h en otros modos (transporte público, "
+                        "peatones y ciclos): confirmarlo (DS 30/2017 MTT, art. 1.2.6).")
     return Consulta(nodo, org, tram, True,
                     f"IMIV {categoria}: {_num(flujo)} veh/h en hora punta ({origen}).",
                     f"Ingreso de IMIV {categoria} para {_num(f.valor('viviendas'))} viviendas y "
