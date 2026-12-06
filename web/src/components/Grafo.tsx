@@ -6,14 +6,14 @@ import {
   getSmoothStepPath, useReactFlow,
   type Edge, type EdgeProps, type Node, type NodeProps,
 } from "@xyflow/react";
-import { Bot, Check, ChevronsLeftRight, CircleDashed, Clock, Eye, EyeOff, FileText, Hourglass, Minus, Play, TriangleAlert, X } from "lucide-react";
+import { Bot, Check, ChevronsLeftRight, CircleDashed, Clock, Eye, EyeOff, FileText, Hourglass, LoaderCircle, Minus, Play, TriangleAlert, X } from "lucide-react";
 import type { AristaGrafo, NodoGrafo } from "@/lib/api";
 import { ESTADOS } from "@/lib/estados";
 
 const ANCHO = 220;
 const SUB_X = 270; // entre columnas dentro de una etapa
 const GAP_X = 64; // entre etapas
-const FILA = 104;
+const FILA = 158;
 const PAD = 18;
 const CAB = 66; // encabezado de la etapa
 const CHIP = 30; // espacio para la decisión sobre el nodo
@@ -54,6 +54,7 @@ function Estacion({ data }: NodeProps<Node<DatosNodo>>) {
   const Icono = nodo.tipo === "entrada" ? FileText : ICONO[nodo.estado];
   const descartado = nodo.estado === "descartado";
   const gris = nodo.estado === "falta_dato";
+  const trabajando = nodo.actividad?.estado === "trabajando";
   const decision = nodo.decision && nodo.decision !== "siempre" ? nodo.decision : null;
   const colorDecision = nodo.aplica === true ? "#15803d" : nodo.aplica === false ? "#94a3b8" : "#b45309";
   return (
@@ -69,10 +70,10 @@ function Estacion({ data }: NodeProps<Node<DatosNodo>>) {
         </div>
       )}
       <div
-        className={`relative rounded-xl border bg-white px-3 py-2 shadow-sm transition ${nodo.estado === "en_curso" ? "pulso" : ""}`}
+        className={`relative rounded-xl border bg-white px-3 py-2 shadow-sm transition ${trabajando ? "pulso ring-2 ring-blue-200" : ""}`}
         style={{
           width: ANCHO,
-          borderColor: seleccionado ? "#0f172a" : e.color,
+          borderColor: trabajando ? "#2563eb" : seleccionado ? "#0f172a" : e.color,
           borderWidth: seleccionado ? 2 : 1.5,
           borderStyle: gris ? "dashed" : "solid",
           opacity: descartado && !saliendo ? 0.45 : 1,
@@ -95,6 +96,14 @@ function Estacion({ data }: NodeProps<Node<DatosNodo>>) {
             </div>
           </div>
         </div>
+        {nodo.actividad && (
+          <div role="status" className={`mt-2 flex items-start gap-1.5 border-t pt-1.5 text-[10px] leading-tight ${trabajando ? "border-blue-100 text-blue-700" : nodo.actividad.estado === "error" ? "text-red-700" : "text-emerald-700"}`}>
+            <Bot size={13} className="shrink-0" />
+            <span className="min-w-0"><span className="block font-semibold">{nodo.actividad.agente.replace("agente_", "").toUpperCase()} · {trabajando ? "Trabajando" : nodo.actividad.estado === "error" ? "Interrumpido" : "Listo"}</span>
+              <span className="line-clamp-2" title={nodo.actividad.tarea}>{nodo.actividad.tarea}</span></span>
+            {trabajando && <LoaderCircle size={12} className="actividad-giro shrink-0" />}
+          </div>
+        )}
         {nodo.carpeta && !nodo.carpeta.borrador && (
           <span className="absolute -bottom-2 right-2 flex items-center gap-0.5 rounded-full border border-slate-200 bg-white px-1.5 text-[10px] font-medium text-slate-600 shadow-sm">
             <FileText size={10} /> {nodo.carpeta.archivos.length}
@@ -236,7 +245,8 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada }: P
   }, [nodos]);
 
   const visibles = useMemo(() => new Set(nodos.filter((n) =>
-    n.tipo === "entrada" || (!vacia && (n.estado !== "descartado" || verDescartados || saliendo.has(n.id))),
+    n.tipo === "entrada" || n.actividad?.estado === "trabajando" ||
+      ((!vacia || n.investigacion) && (n.estado !== "descartado" || verDescartados || saliendo.has(n.id))),
   ).map((n) => n.id)), [nodos, vacia, verDescartados, saliendo]);
 
   // Ola de cada nodo: profundidad en el grafo visible (entradas = 0).
@@ -296,6 +306,9 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada }: P
   const alias = (id: string) => (plegadas.has(etapaVisible[id]) ? `etapa:${etapaVisible[id]}` : id);
 
   const resumenEtapa = (e: (typeof etapas)[number]) => {
+    const trabajando = e.nodos.filter((n) => n.actividad?.estado === "trabajando");
+    if (trabajando.length) return { resumen: `Agentes trabajando: ${trabajando.map((n) => n.actividad!.agente.replace("agente_", "").toUpperCase()).join(", ")}`,
+      tono: "neutro" as Tono, estados: e.nodos.map((n) => n.estado) };
     const tramites = e.nodos.filter((n) => n.tipo === "tramite" && n.estado !== "descartado");
     const obs = tramites.filter((n) => n.estado === "observado").length;
     if (!tramites.length) {
@@ -359,7 +372,7 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada }: P
     const activa = u.a.some((a) => a.activa);
     const fluye = estadoDe(u.origen) === "aprobado";
     const destinos = u.a.map((a) => porId[a.destino]?.estado);
-    const vivo = fluye && destinos.some((e) => ["en_curso", "esperando", "observado"].includes(e ?? ""));
+    const vivo = u.a.some((a) => porId[a.destino]?.actividad?.estado === "trabajando");
     const color = !activa ? "#cbd5e1" : fluye ? "#16a34a" : destinos.every((e) => e === "falta_dato") ? "#f59e0b" : "#94a3b8";
     const tipo = (u.a.find((a) => a.tipo === "alimenta" || a.tipo === "precede") ?? u.a[0]).tipo;
     return {
@@ -379,10 +392,20 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada }: P
     return () => clearTimeout(t);
   }, [firma, fitView]);
 
+  // Acerca el flujo al agente que acaba de empezar, incluso dentro de una etapa plegada.
+  const trabajandoEn = [...new Set(enGrafo.filter((n) => n.actividad?.estado === "trabajando").map((n) => alias(n.id)))].sort().join(",");
+  useEffect(() => {
+    if (!trabajandoEn) return;
+    const t = setTimeout(() => fitView({ nodes: trabajandoEn.split(",").map((id) => ({ id })),
+      padding: 0.5, duration: 600, maxZoom: 1, minZoom: 0.4 }), 200);
+    return () => clearTimeout(t);
+  }, [trabajandoEn, fitView]);
+
   const descartados = nodos.filter((n) => n.estado === "descartado").length;
 
   return (
     <ReactFlow
+      forceColorMode="light"
       key={repro.clave}
       nodes={[...rfEtapas, ...rfNodos] as Node[]}
       edges={rfAristas}
@@ -426,7 +449,7 @@ function Lienzo({ nodos, aristas, seleccion, onSeleccion, vacia, confirmada }: P
           )}
         </div>
       </Panel>
-      {vacia && (
+      {vacia && !enGrafo.some((n) => n.tipo === "tramite") && (
         <Panel position="top-center" className="!mt-32">
           <div className="rounded-xl border border-dashed border-slate-300 bg-white/90 px-4 py-2.5 text-center text-xs text-slate-500">
             Los trámites aparecerán aquí a medida que las reglas decidan con los datos del proyecto.

@@ -84,6 +84,7 @@ def responder(ficha: Ficha, fragmentos: list[Fragmento], mensaje: str | None = N
         "ficha_vacia": not ficha.datos,
         "ficha_completa": bool(ficha.datos) and not preguntas and not ficha.conflictos() and not confirmada,
         "ficha_confirmada": confirmada,
+        "aviso_plantilla": _aviso_plantilla(ficha),
         "datos_no_aplicados": no_aplicados,
         **({"avance": contexto} if contexto else {}),
         "ficha_actual": {CAMPOS[c].etiqueta: mostrar(d.valor) for c, d in ficha.datos.items()},
@@ -103,6 +104,15 @@ def responder(ficha: Ficha, fragmentos: list[Fragmento], mensaje: str | None = N
         texto, redaccion = _texto_fijo(hechos), "texto fijo"
     return {"rol": "assistant", "texto": texto, **tarjetas,
             "completa": hechos["ficha_completa"], "meta": {"extraccion": metodo, "redaccion": redaccion}}
+
+
+def _aviso_plantilla(ficha: Ficha) -> str | None:
+    """La plantilla de trámites es de vivienda: si el destino es otro, hay que decirlo."""
+    uso = ficha.valor("uso")
+    if not uso or uso in ("residencial", "habitacional", "vivienda", "mixto"):
+        return None
+    return (f"El destino es «{uso}», pero la plantilla de trámites es de edificación residencial: "
+            "revisa que los trámites calcen con tu proyecto.")
 
 
 def _solo_completar(ficha: Ficha, extraidos: list[Extraido]) -> tuple[list[Extraido], list[dict]]:
@@ -216,6 +226,7 @@ Qué decir:
 - Si "ficha_vacia" es verdadero, invita a describir el proyecto con sus palabras (dirección, comuna,
   pisos, viviendas, superficies) o a subir la memoria en PDF.
 - Si "ficha_completa" es verdadero, invita a revisar la ficha y pulsar "Confirmar ficha y arrancar trámites".
+- Si hay "aviso_plantilla", dilo en una frase: los trámites salen de una plantilla residencial.
 - Si "ficha_confirmada" es verdadero, los trámites ya están en curso: no invites a confirmar. Solo se
   anotan datos que faltaban. Si hay "datos_no_aplicados", di cuáles no anotaste, con su valor confirmado
   y el motivo, en pocas palabras. Si preguntan por el avance, responde con "avance" (estado de cada
@@ -249,6 +260,8 @@ def _texto_fijo(h: dict) -> str:
         return ("Cuéntame el proyecto con tus palabras (dirección, comuna, pisos, viviendas, superficies) "
                 "o sube la memoria en PDF.")
     lineas = ["Listo, actualicé la ficha." if h["datos_anotados"] else "No encontré datos nuevos del proyecto en eso."]
+    if h.get("aviso_plantilla"):
+        lineas.append(h["aviso_plantilla"])
     for n in h.get("datos_no_aplicados", []):
         lineas.append(f"No anoté {n['dato']} = {n['valor']}"
                       + (f" (la ficha confirmada dice {n['confirmado']})" if n["confirmado"] else "")

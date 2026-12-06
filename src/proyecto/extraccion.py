@@ -74,25 +74,42 @@ _COMUNAS = ["Providencia", "Maipú", "Santiago", "Ñuñoa", "Las Condes", "La Fl
             "Peñalolén", "La Reina", "Quilicura", "Huechuraba", "Conchalí", "Cerrillos",
             "Pudahuel", "San Bernardo"]
 
+_VIVIENDAS = r"(?:viviendas|departamentos|deptos?\b|unidades de vivienda)"
+_SUP = r"(?:superficie|sup\.?)"
+_NO_EN = (r"\bno\s+(?:se\s+)?(?:(?:est[áa]|emplaza|ubica|encuentra|localiza|inserta)\s+)?"
+          r"(?:en|dentro\s+de)\s+(?:una\s+|la\s+)?")
+_MAYUS = r"[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+"
+
+# El orden importa: para cada campo gana el primer patrón que calza (el total antes que una etapa,
+# la negación antes que la afirmación).
 _PATRONES: list[tuple[str, str, object]] = [
     ("pisos", rf"{_NUM}\s*pisos", None),
-    ("viviendas", rf"{_NUM}\s*(?:viviendas|departamentos|deptos?\b|unidades de vivienda)", None),
+    ("viviendas", rf"\btotal\s*(?:de\s*)?:?\s*{_NUM}\s*{_VIVIENDAS}", None),
+    ("viviendas", rf"{_NUM}\s*{_VIVIENDAS}", None),
     ("estacionamientos", rf"{_NUM}\s*(?:estacionamientos|estac\.)", None),
+    ("estacionamientos", r"\b(?:sin|no\s+(?:tiene|contempla|considera))\s+estacionamientos\b", 0),
     ("superficie_construida_m2",
-     rf"superficie\s+(?:total\s+)?(?:edificada|construida)[^\d\n]{{0,30}}{_NUM}\s*m", None),
+     rf"{_SUP}\s+(?:total\s+)?(?:edificada|construida)[^\d\n]{{0,30}}{_NUM}\s*m", None),
+    ("superficie_construida_m2", rf"\bse\s+construir[áa]n\s+{_NUM}\s*m", None),
+    ("superficie_construida_m2", rf"{_NUM}\s*m(?:2|²)\s+(?:construidos|edificados)", None),
     ("superficie_terreno_m2",
-     rf"(?:superficie\s+(?:del\s+)?(?:terreno|predio)|terreno\s+de)[^\d\n]{{0,30}}{_NUM}\s*m", None),
+     rf"(?:{_SUP}\s+(?:del\s+)?(?:terreno|predio)|terreno\s+de)[^\d\n]{{0,30}}{_NUM}\s*m", None),
+    ("superficie_terreno_m2", rf"\b(?:terreno|predio)\s+(?:tiene|posee|mide|es\s+de)\s+{_NUM}\s*m", None),
     ("flujo_hora_punta_veh", rf"{_NUM}\s*veh(?:[íi]culos)?\s*/\s*h", None),
-    ("rol_sii", r"\brol(?:\s+sii)?\s*(?:n[°º.]?\s*)?[:\s]\s*(\d{1,5}-\d{1,5})", None),
+    ("rol_sii", r"\brol(?:\s+sii|\s+de\s+aval[úu]o(?:\s+fiscal)?)?\s*(?:n[°º.]?\s*)?[:\s]\s*(\d{1,5}-\d{1,5})", None),
     ("direccion", r"direcci[oó]n\s*:?\s+([^\n,;]+?\d{1,5})\b", None),
     ("direccion", r"\b((?:av(?:enida)?\.?|calle|pasaje)\s+[^\n,;]{2,40}?\s\d{1,5})\b", None),
     ("comuna", r"comuna\s+(?:de\s+)?(" + "|".join(_COMUNAS) + r")\b", None),
+    # comunas fuera de la lista (regiones): solo si el texto dice «comuna de …» con mayúscula
+    ("comuna", rf"comuna\s+(?:de\s+)?((?-i:{_MAYUS}(?:\s+(?:de\s+la\s+|del\s+|de\s+)?{_MAYUS}){{0,3}}))", None),
     ("comuna", r"\b(" + "|".join(_COMUNAS) + r")\b", None),
+    ("uso", r"\b(?:uso|destino|edificio|proyecto)\s+mixto\b", "mixto"),
     ("uso", r"\b(residencial|habitacional|vivienda)\b", "residencial"),
     ("uso", r"\b(oficinas)\b", "oficinas"),
     ("abre_vias", r"\bno\s+(?:abre|modifica)\s+(?:ni\s+modifica\s+)?v[íi]as\b|\bsin\s+apertura\s+de\s+v[íi]as\b", False),
     ("abre_vias", r"\b(?:abre|apertura de|modifica)\s+(?:una\s+)?v[íi]as?\b", True),
-    ("zona_tipica", r"\bno\s+(?:est[áa]\s+)?(?:en|dentro de)\s+(?:una\s+)?zona\s+t[íi]pica\b", False),
+    ("zona_tipica", _NO_EN + r"zona\s+t[íi]pica\b", False),
+    ("zona_tipica", r"\bfuera\s+de\s+(?:una\s+|la\s+)?zona\s+t[íi]pica\b", False),
     ("zona_tipica", r"\b(?:en|dentro de)\s+(?:una\s+)?zona\s+t[íi]pica\b", True),
 ]
 
@@ -108,7 +125,7 @@ def extraer_con_reglas(fragmento: Fragmento) -> list[Extraido]:
             continue
         valor = fijo if fijo is not None else m.group(1)
         if campo == "comuna":
-            valor = next(c for c in _COMUNAS if c.lower() == m.group(1).lower())
+            valor = next((c for c in _COMUNAS if c.lower() == m.group(1).lower()), m.group(1))
         salida.append(Extraido(campo, valor, fragmento.fuente,
                                _oracion(fragmento.texto, m.start(), m.end())))
         vistos.add(campo)
@@ -177,9 +194,18 @@ def extraer(fragmentos: list[Fragmento]) -> tuple[list[Extraido], str]:
     """Devuelve los datos extraídos y el método usado ('llm' o 'reglas')."""
     if llm_configurado():
         try:
-            return extraer_con_llm(fragmentos), "llm"
+            datos = extraer_con_llm(fragmentos)
         except Exception as error:  # la demo sigue aunque el LLM falle
             metodo = f"reglas (LLM falló: {type(error).__name__})"
+        else:
+            # las reglas completan solo lo que el modelo no devolvió (p. ej. «rol de avalúo»)
+            vistos = {e.campo for e in datos}
+            extra = []
+            for e in (e for f in fragmentos for e in extraer_con_reglas(f)):
+                if e.campo not in vistos:
+                    extra.append(e)
+                    vistos.add(e.campo)
+            return datos + extra, "llm + reglas" if extra else "llm"
     else:
         metodo = "reglas"
     return [e for f in fragmentos for e in extraer_con_reglas(f)], metodo

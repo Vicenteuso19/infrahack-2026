@@ -24,8 +24,8 @@ function siguientePaso(nodo: NodoGrafo, nodos: NodoGrafo[], confirmada: boolean)
   return nodo.carpeta?.pasos.find((p) => p.actual)?.texto ?? ESTADOS[nodo.estado].etiqueta;
 }
 
-export default function ActividadAgentes({ d, ocupado, seleccion, onSeleccion }: {
-  d: Detalle; ocupado: boolean; seleccion: string | null; onSeleccion: (id: string) => void;
+export default function ActividadAgentes({ d, ocupado, desconectado, seleccion, onSeleccion }: {
+  d: Detalle; ocupado: boolean; desconectado: boolean; seleccion: string | null; onSeleccion: (id: string) => void;
 }) {
   const [abierto, setAbierto] = useState(true);
   const panelId = useId();
@@ -36,16 +36,18 @@ export default function ActividadAgentes({ d, ocupado, seleccion, onSeleccion }:
   const enEspera = nodos.filter((n) => ["pendiente", "esperando", "falta_dato"].includes(n.estado)).length;
   const completados = nodos.filter((n) => n.estado === "aprobado").length;
   const agentes = new Set(nodos.map((n) => n.agente)).size;
-  const resumen = ocupado ? "Procesando solicitud" : porRevisar ? `${porRevisar} ${porRevisar === 1 ? "carpeta necesita" : "carpetas necesitan"} tu revisión`
+  const activos = d.actividad.filter((t) => t.estado === "trabajando");
+  const trabajando = activos.length > 0;
+  const resumen = desconectado ? "Reconectando con la actividad…" : trabajando ? `${activos.length} agente(s) trabajando` : ocupado ? "Preparando solicitud" : porRevisar ? `${porRevisar} ${porRevisar === 1 ? "carpeta necesita" : "carpetas necesitan"} tu revisión`
     : !d.confirmada ? "A la espera de la ficha" : completados === nodos.length && nodos.length > 0 ? "Todos los trámites completados" : "Esperando el siguiente paso";
 
   return (
     <section aria-label="Actividad de los agentes" className="absolute bottom-3 left-4 z-10 w-[380px] max-w-[calc(100%-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-lg shadow-slate-900/5 backdrop-blur-sm max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:w-auto max-sm:max-w-none">
       <button type="button" onClick={() => setAbierto(!abierto)} aria-expanded={abierto} aria-controls={panelId}
         className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600">
-        <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${ocupado ? "bg-blue-50 text-blue-600" : "bg-slate-100 text-slate-600"}`}>
+        <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${trabajando ? "bg-blue-50 text-blue-600" : "bg-slate-100 text-slate-600"}`}>
           <Activity size={18} aria-hidden="true" />
-          <span className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${ocupado ? "actividad-pulso bg-blue-500" : "bg-slate-400"}`} />
+          <span className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${trabajando ? "actividad-pulso bg-blue-500" : "bg-slate-400"}`} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-semibold text-slate-800">Actividad de los agentes</span>
@@ -62,16 +64,14 @@ export default function ActividadAgentes({ d, ocupado, seleccion, onSeleccion }:
             <span className="ml-auto flex items-center gap-1"><Check size={11} />{completados} {completados === 1 ? "listo" : "listos"}</span>
           </div>
 
-          {ocupado && (
-            <div role="status" className="relative mx-3 mb-2 overflow-hidden rounded-lg border border-blue-100 bg-blue-50/70 p-2.5">
-              <div className="flex items-center gap-2 text-xs font-medium text-blue-800">
-                <LoaderCircle size={14} className="actividad-giro" aria-hidden="true" /> Procesando solicitud
-                <span className="actividad-puntos ml-auto flex gap-0.5" aria-hidden="true"><i /><i /><i /></span>
-              </div>
-              <p className="mt-1 pl-[22px] text-[11px] text-blue-700/80">Los estados se actualizarán al terminar.</p>
-              <div className="actividad-barrido absolute bottom-0 left-0 h-0.5 w-1/3 rounded-full bg-blue-400" aria-hidden="true" />
-            </div>
-          )}
+          <div aria-live="polite" className="max-h-48 space-y-2 overflow-y-auto px-3 pb-2">
+            {activos.map((t) => <button key={t.id} onClick={() => onSeleccion(t.nodo)} className="flex w-full items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2 text-left">
+              <Bot size={17} className="mt-0.5 shrink-0 text-blue-700" />
+              <span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold text-blue-900">{t.agente.replace("agente_", "").toUpperCase()}</span>
+                <span className="mt-1 block text-[11px] text-blue-800">{t.tarea}</span></span>
+              <LoaderCircle size={13} className="actividad-giro shrink-0 text-blue-600" />
+            </button>)}
+          </div>
 
           <ul aria-label="Estado por trámite" className="max-h-[min(240px,32vh)] overflow-y-auto overscroll-contain px-1.5 pb-1.5">
             {nodos.map((n) => {
@@ -88,7 +88,7 @@ export default function ActividadAgentes({ d, ocupado, seleccion, onSeleccion }:
                         <span className="flex shrink-0 items-center gap-1 text-[10px] font-medium" style={{ color: e.texto }}><Icono size={11} aria-hidden="true" />{ETIQUETAS[n.estado]}</span>
                       </span>
                       <span className="mt-0.5 block truncate text-[11px] text-slate-600" title={n.nombre}>{n.nombre}</span>
-                      <span className="mt-0.5 block truncate text-[10px] text-slate-500" title={siguientePaso(n, d.grafo.nodos, d.confirmada)}>{siguientePaso(n, d.grafo.nodos, d.confirmada)}</span>
+                      <span className="mt-0.5 block truncate text-[10px] text-slate-500" title={n.actividad?.tarea ?? siguientePaso(n, d.grafo.nodos, d.confirmada)}>{n.actividad ? `${n.actividad.estado === "trabajando" ? "Trabajando" : n.actividad.estado === "listo" ? "Listo" : "Interrumpido"}: ${n.actividad.tarea}` : siguientePaso(n, d.grafo.nodos, d.confirmada)}</span>
                     </span>
                     <ArrowUpRight size={12} aria-hidden="true" className="mt-1 shrink-0 text-slate-300 transition-colors group-hover:text-blue-600" />
                   </button>
@@ -105,6 +105,9 @@ export default function ActividadAgentes({ d, ocupado, seleccion, onSeleccion }:
               <ChevronDown size={12} aria-hidden="true" className="transition-transform group-open/historial:rotate-180" />
             </summary>
             <ol aria-label="Historial de actividad" className="max-h-32 space-y-3 overflow-y-auto border-t border-slate-100 px-4 py-3 text-[11px] text-slate-600">
+              {d.actividad.map((t) => <li key={t.id}><span className="font-semibold">{t.agente.replace("agente_", "").toUpperCase()} · {t.estado === "listo" ? "Listo" : t.estado === "error" ? "Interrumpido" : "Trabajando"}</span>
+                <ul className="mt-1 space-y-1 border-l border-slate-200 pl-2">{t.pasos.map((p, i) => <li key={i}>{p.texto}</li>)}</ul>
+              </li>)}
               {[...d.grafo.bitacora].reverse().map((b, i) => (
                 <li key={`${d.grafo.bitacora.length - i}-${b}`} className="flex gap-2"><span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${i === 0 ? "bg-blue-500" : "bg-slate-300"}`} /><span>{b}</span></li>
               ))}

@@ -77,6 +77,7 @@ def propuesta(nodo: Nodo, ficha: Ficha, documentos: dict[str, str]) -> dict:
 # ---------------------------------------------------------------- orquestador LangGraph
 class Expediente(TypedDict):
     ficha: dict
+    contexto: dict
     aplicables: list
     estados: Annotated[dict, operator.or_]       # nodo -> en_curso | esperando | observado | aprobado
     observaciones: Annotated[dict, operator.or_]  # nodo -> [texto]
@@ -97,6 +98,7 @@ def listos(e: Expediente, plantilla: Plantilla) -> list[str]:
 def _despachar(plantilla: Plantilla):
     def despachar(e: Expediente):
         envios = [Send(plantilla.nodo(n).agente, {"nodo": n, "ficha": e["ficha"],
+                                                   "contexto": e.get("contexto", {}),
                                                    "documentos": e["documentos"],
                                                    "observaciones": e["observaciones"].get(n, [])})
                   for n in listos(e, plantilla)]
@@ -113,6 +115,10 @@ def _agente(nombre: str, plantilla: Plantilla):
         nodo = plantilla.nodo(tarea["nodo"])
         p = propuesta(nodo, Ficha.desde_dict(tarea["ficha"]), tarea["documentos"])
         p["responde_a"] = tarea["observaciones"]
+        if tarea.get("contexto", {}).get("proyecto"):
+            from .especialistas import revisar
+            p["investigacion"] = revisar(nodo, Ficha.desde_dict(tarea["ficha"]), tarea["contexto"],
+                                        recibidos=tarea["documentos"], observaciones=tarea["observaciones"])
         accion = "corrigió" if tarea["observaciones"] else "preparó"
         return {"propuestas": {nodo.id: p}, "estados": {nodo.id: "en_curso"},
                 "bitacora": [f"{nombre}: {accion} la propuesta para {nodo.organismo} ({nodo.nombre})"]}
@@ -183,9 +189,9 @@ class Orquestador:
         self.config = {"configurable": {"thread_id": hilo}}
         self.app = _app()
 
-    def iniciar(self, ficha: Ficha, ids_aplicables: list[str]) -> None:
+    def iniciar(self, ficha: Ficha, ids_aplicables: list[str], contexto: dict | None = None) -> None:
         if not self.app.get_state(self.config).values:
-            self.app.invoke({"ficha": ficha.a_dict(), "aplicables": ids_aplicables, "estados": {},
+            self.app.invoke({"ficha": ficha.a_dict(), "contexto": contexto or {}, "aplicables": ids_aplicables, "estados": {},
                              "observaciones": {}, "documentos": {}, "propuestas": {},
                              "bitacora": ["Ficha confirmada: el grafo queda oficial y parten los trámites"]},
                             self.config)
@@ -196,6 +202,10 @@ class Orquestador:
     def existe(self) -> bool:
         """False si el hilo se perdió (por ejemplo, se borró la base del orquestador)."""
         return bool(self.estado())
+
+    def actualizar_contexto(self, ficha: Ficha, contexto: dict) -> None:
+        """Completar datos y subir antecedentes actualiza el contexto del siguiente despacho."""
+        self.app.update_state(self.config, {"ficha": ficha.a_dict(), "contexto": contexto})
 
     def responder(self, nodo: str, tipo: str, **datos) -> None:
         actual = self.estado().get("estados", {}).get(nodo)

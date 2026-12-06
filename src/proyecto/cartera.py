@@ -34,6 +34,7 @@ class Proyecto:
     ubicacion: dict | None = None  # punto geográfico confirmado para el visor
     documentos: list = field(default_factory=list)  # PDF subidos o recibidos (ver documentos.py)
     observaciones: list = field(default_factory=list)  # puntos que pide cada organismo (ver observaciones.py)
+    investigaciones: dict = field(default_factory=dict)  # último informe real por trámite
     actualizado: str = ""
 
     @property
@@ -52,7 +53,13 @@ def _slug(texto: str) -> str:
 def guardar(p: Proyecto) -> Proyecto:
     CARPETA.mkdir(parents=True, exist_ok=True)
     p.actualizado = datetime.now().isoformat(timespec="seconds")
-    (CARPETA / f"{p.id}.json").write_text(json.dumps(asdict(p), ensure_ascii=False, indent=1), encoding="utf-8")
+    ruta = CARPETA / f"{p.id}.json"
+    temporal = CARPETA / f".{p.id}-{uuid.uuid4().hex}.tmp"
+    try:
+        temporal.write_text(json.dumps(asdict(p), ensure_ascii=False, indent=1), encoding="utf-8")
+        temporal.replace(ruta)
+    finally:
+        temporal.unlink(missing_ok=True)
     return p
 
 
@@ -122,11 +129,14 @@ def confirmar(p: Proyecto, exigir_decisiones: bool = True) -> Proyecto:
     p.aplicables = motor.aplicables(ficha)
     p.hilo = f"{p.id}:{uuid.uuid4().hex[:6]}"
     try:
-        p.orquestador().iniciar(ficha, p.aplicables)
+        from .especialistas import contexto
+        p.orquestador().iniciar(ficha, p.aplicables, contexto(p) if exigir_decisiones else None)
         return guardar(p)
     except Exception:
         motor.borrar_hilo(p.hilo)  # que no quede un hilo a medias sin proyecto que lo use
         p.hilo = None
+        ficha.confirmada = False
+        p.ficha = ficha.a_dict()
         raise
 
 

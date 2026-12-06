@@ -9,6 +9,27 @@ export type Propuesta = {
   requisitos: { texto: string; fuente: string }[];
   recibidos: { de: string; documento: string; llego: boolean }[];
   responde_a?: string[];
+  investigacion?: InformeAgente;
+};
+
+export type Comparacion = {
+  campo: string; etiqueta: string; resultado: "coincide" | "difiere";
+  nuevo: { documento: string; valor: unknown; fuente: string; cita: string | null };
+  anterior: { documento: string; valor: unknown; fuente: string; cita: string | null };
+};
+export type FuenteAgente = {
+  id: string; proveedor: string; titulo: string; texto: string; url: string | null; documento?: string;
+  consultado?: string; vigente_al?: string | null; estado?: string;
+};
+export type InformeAgente = {
+  agente: string; nodo: string; especialidad: string; metodo: string; fecha: string;
+  resumen: string; hallazgos: { texto: string; fuentes: string[] }[]; acciones: string[];
+  comparaciones: Comparacion[]; fuentes: FuenteAgente[]; avisos: string[]; documentos_revisados: string[];
+};
+export type TrabajoAgente = {
+  id: string; proyecto: string; agente: string; nodo: string; estado: "trabajando" | "listo" | "error";
+  tarea: string; inicio: string; actualizado: string; pasos: { texto: string; fecha: string }[];
+  resultado?: { error?: string } | null;
 };
 
 export type CampoDoc = {
@@ -50,6 +71,8 @@ export type NodoGrafo = {
   estado: Estado; aplica: boolean | null; motivo: string; decision: string | null;
   bloqueado_por: string[]; observaciones: string[]; propuesta: Propuesta | null; carpeta: Carpeta | null;
   observacion?: Observacion | null; ejemplos_observacion?: PuntoNuevo[];
+  investigacion?: InformeAgente | null;
+  actividad?: TrabajoAgente;
 };
 
 export type AristaGrafo = {
@@ -98,6 +121,7 @@ export type TipoDocumento = "fuente" | "resolucion" | "observacion" | "anteceden
 export type DocumentoPdf = {
   id: string; nombre: string; url: string; fuente: string; nodo: string | null; tipo: TipoDocumento;
   paginas: number[] | null; nota: string | null; fecha: string;
+  analisis?: { metodo_extraccion: string; comparaciones: Comparacion[]; informes: InformeAgente[] };
 };
 
 export type DatoChat = { clave: string; dato: string; unidad: string; valor: string; fuente?: string; cita?: string; como?: string };
@@ -128,6 +152,7 @@ export type Detalle = {
   grafo: { nodos: NodoGrafo[]; aristas: AristaGrafo[]; bitacora: string[] };
   documentos: DocumentoPdf[];
   ubicacion: {lat:number;lon:number;direccion:string;comuna:string;origen:"busqueda"|"mapa"|"manual";fuente:string;confirmado_en:string;vigente:boolean}|null;
+  actividad: TrabajoAgente[];
 };
 
 export type Evento = {
@@ -139,6 +164,15 @@ async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
   if (!r.ok) {
     const cuerpo = await r.json().catch(() => ({}));
     throw new Error(cuerpo.detail ?? `Error ${r.status}`);
+  }
+  if (r.status === 202) {
+    const trabajo = await r.json() as { tarea: string; proyecto: string };
+    for (;;) {
+      await new Promise((resolver) => setTimeout(resolver, 800));
+      const estado = await pedir<TrabajoAgente>(`/proyectos/${trabajo.proyecto}/trabajos/${trabajo.tarea}`);
+      if (estado.estado === "error") throw new Error(estado.resultado?.error ?? estado.tarea);
+      if (estado.estado === "listo") return pedir<T>(`/proyectos/${trabajo.proyecto}`);
+    }
   }
   return r.json();
 }
@@ -154,20 +188,22 @@ export const api = {
   reiniciar: () => pedir<Resumen[]>("/cartera/reiniciar", json("POST")),
   crear: (nombre: string) => pedir<Detalle>("/proyectos", json("POST", { nombre })),
   proyecto: (id: string) => pedir<Detalle>(`/proyectos/${id}`),
-  mensaje: (id: string, texto: string) => pedir<Detalle>(`/proyectos/${id}/mensaje`, json("POST", { texto })),
+  actividad: (id: string) => pedir<TrabajoAgente[]>(`/proyectos/${id}/actividad`),
+  investigar: (id: string, nodo: string) => pedir<Detalle>(`/proyectos/${id}/nodos/${nodo}/investigar?asincrono=true`, json("POST")),
+  mensaje: (id: string, texto: string) => pedir<Detalle>(`/proyectos/${id}/mensaje?asincrono=true`, json("POST", { texto })),
   responder: (id: string, clave: string, valor: boolean) =>
-    pedir<Detalle>(`/proyectos/${id}/respuesta`, json("POST", { clave, valor })),
+    pedir<Detalle>(`/proyectos/${id}/respuesta?asincrono=true`, json("POST", { clave, valor })),
   pdf: (id: string, archivo: File) => {
     const f = new FormData();
     f.append("archivo", archivo);
-    return pedir<Detalle>(`/proyectos/${id}/pdf`, { method: "POST", body: f });
+    return pedir<Detalle>(`/proyectos/${id}/pdf?asincrono=true`, { method: "POST", body: f });
   },
   subirDocumento: (id: string, nodo: string, archivo: File, tipo: TipoDocumento, nota?: string) => {
     const f = new FormData();
     f.append("archivo", archivo);
     f.append("tipo", tipo);
     if (nota) f.append("nota", nota);
-    return pedir<Detalle>(`/proyectos/${id}/nodos/${nodo}/documentos`, { method: "POST", body: f });
+    return pedir<Detalle>(`/proyectos/${id}/nodos/${nodo}/documentos?asincrono=true`, { method: "POST", body: f });
   },
   editar: (id: string, clave: string, valor: string) =>
     pedir<Detalle>(`/proyectos/${id}/ficha`, json("PATCH", { clave, valor })),
@@ -176,8 +212,8 @@ export const api = {
   consultarPredio: (id: string) => pedir<Detalle>(`/proyectos/${id}/predio`, json("POST")),
   usarPredio: (id: string, clave: string) =>
     pedir<Detalle>(`/proyectos/${id}/predio/usar`, json("POST", { clave })),
-  confirmar: (id: string) => pedir<Detalle>(`/proyectos/${id}/confirmar`, json("POST")),
-  evento: (id: string, nodo: string, ev: Evento) => pedir<Detalle>(`/proyectos/${id}/nodos/${nodo}`, json("POST", ev)),
+  confirmar: (id: string) => pedir<Detalle>(`/proyectos/${id}/confirmar?asincrono=true`, json("POST")),
+  evento: (id: string, nodo: string, ev: Evento) => pedir<Detalle>(`/proyectos/${id}/nodos/${nodo}?asincrono=true`, json("POST", ev)),
   responderPunto: (id: string, obs: string, punto: string, respuesta: string, resuelto: boolean) =>
     pedir<Detalle>(`/proyectos/${id}/observaciones/${obs}/puntos/${punto}`, json("POST", { respuesta, resuelto })),
 };

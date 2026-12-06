@@ -15,10 +15,14 @@ def datos(tmp_path, monkeypatch):
 
     Es automática: ninguna prueba, escrita hoy o mañana, toca data/proyectos ni data/orquestador.sqlite.
     """
-    from proyecto import cartera, motor, titular
+    from proyecto import cartera, especialistas, motor, titular
+    # Ninguna prueba puede consultar ni gastar créditos reales de los proveedores.
+    for clave in ("CROMA_API_KEY", "CROMA_KEY", "FIRECRAWL_API_KEY", "FIRECRAWL_KEY"):
+        monkeypatch.setenv(clave, "")
     monkeypatch.setattr(cartera, "CARPETA", tmp_path / "proyectos")
     monkeypatch.setattr(motor, "BD", tmp_path / "orquestador.sqlite")
     monkeypatch.setattr(titular, "llm_configurado", lambda: False)
+    monkeypatch.setattr(especialistas, "llm_configurado", lambda: False)
     monkeypatch.setattr("proyecto.extraccion.llm_configurado", lambda: False)
     motor._checkpointer.cache_clear()
     motor._app.cache_clear()

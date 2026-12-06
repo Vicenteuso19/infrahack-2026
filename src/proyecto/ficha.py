@@ -5,6 +5,7 @@ conversando o leyendo PDF; el arquitecto la revisa y la confirma.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -78,6 +79,8 @@ def convertir(clave: str, valor: Any) -> Any:
         if numero < 0:
             raise ValueError("negativo")
         return int(round(numero)) if tipo is int else numero
+    if clave == "uso":  # «Uso mixto», «Destino: Oficinas» -> «mixto», «oficinas»
+        return re.sub(r"^(?:uso|destino)\s*:?\s*", "", str(valor).strip(), flags=re.IGNORECASE).lower() or str(valor).strip()
     return str(valor).strip()
 
 

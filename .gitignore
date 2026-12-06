@@ -13,6 +13,8 @@ outputs/
 data/proyectos/
 data/orquestador.sqlite*
 data/geocodificacion.sqlite*
+data/agentes.sqlite*
+.tmp/agentes-api*.log
 web/node_modules/
 web/.next/
 data/archivos/
