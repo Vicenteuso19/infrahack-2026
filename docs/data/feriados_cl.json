@@ -1,0 +1,43 @@
+{
+  "descripcion": "Feriados legales nacionales de Chile usados para contar días hábiles (sin sábados, domingos ni festivos). Sacar o agregar fechas aquí; el motor de plazos las lee al partir.",
+  "fuente": "Calendario legal de feriados de Chile (Ley 2.977 y leyes que la modifican). Revisar contra feriados.cl o la BCN antes de usar en un caso real.",
+  "actualizado": "2026-12-06",
+  "feriados": [
+    {"fecha": "2026-01-01", "nombre": "Año Nuevo"},
+    {"fecha": "2026-04-03", "nombre": "Viernes Santo"},
+    {"fecha": "2026-04-04", "nombre": "Sábado Santo"},
+    {"fecha": "2026-05-01", "nombre": "Día del Trabajo"},
+    {"fecha": "2026-05-21", "nombre": "Día de las Glorias Navales"},
+    {"fecha": "2026-06-21", "nombre": "Día Nacional de los Pueblos Indígenas"},
+    {"fecha": "2026-06-29", "nombre": "San Pedro y San Pablo"},
+    {"fecha": "2026-07-16", "nombre": "Día de la Virgen del Carmen"},
+    {"fecha": "2026-08-15", "nombre": "Asunción de la Virgen"},
+    {"fecha": "2026-09-18", "nombre": "Independencia Nacional"},
+    {"fecha": "2026-09-19", "nombre": "Día de las Glorias del Ejército"},
+    {"fecha": "2026-10-12", "nombre": "Encuentro de Dos Mundos"},
+    {"fecha": "2026-10-31", "nombre": "Día de las Iglesias Evangélicas y Protestantes"},
+    {"fecha": "2026-11-01", "nombre": "Día de Todos los Santos"},
+    {"fecha": "2026-12-08", "nombre": "Inmaculada Concepción"},
+    {"fecha": "2026-12-25", "nombre": "Navidad"},
+    {"fecha": "2027-01-01", "nombre": "Año Nuevo"},
+    {"fecha": "2027-03-26", "nombre": "Viernes Santo"},
+    {"fecha": "2027-03-27", "nombre": "Sábado Santo"},
+    {"fecha": "2027-05-01", "nombre": "Día del Trabajo"},
+    {"fecha": "2027-05-21", "nombre": "Día de las Glorias Navales"},
+    {"fecha": "2027-06-21", "nombre": "Día Nacional de los Pueblos Indígenas", "por_verificar": "La fecha depende del solsticio que fija cada año el decreto."},
+    {"fecha": "2027-06-28", "nombre": "San Pedro y San Pablo (se traslada al lunes)"},
+    {"fecha": "2027-07-16", "nombre": "Día de la Virgen del Carmen"},
+    {"fecha": "2027-08-15", "nombre": "Asunción de la Virgen"},
+    {"fecha": "2027-09-18", "nombre": "Independencia Nacional"},
+    {"fecha": "2027-09-19", "nombre": "Día de las Glorias del Ejército"},
+    {"fecha": "2027-10-11", "nombre": "Encuentro de Dos Mundos (se traslada al lunes)"},
+    {"fecha": "2027-10-31", "nombre": "Día de las Iglesias Evangélicas y Protestantes"},
+    {"fecha": "2027-11-01", "nombre": "Día de Todos los Santos"},
+    {"fecha": "2027-12-08", "nombre": "Inmaculada Concepción"},
+    {"fecha": "2027-12-25", "nombre": "Navidad"}
+  ],
+  "pendientes": [
+    "17 de septiembre de 2027 (viernes): verificar si una ley lo declara feriado; no está incluido.",
+    "Feriados de elecciones o primarias que se fijen por ley después de esta fecha."
+  ]
+}
